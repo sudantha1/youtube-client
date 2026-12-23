@@ -36,7 +36,8 @@ object InnerTubeClient {
 
     private const val YT_LIVE_HUB_ID = "UC4R8DWoMoI7CAwX8_LjQHig"
     private const val YT_MUSIC_HUB_ID = "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
-    private const val CHANNEL_POSTS_PARAMS = "EgVwb3N0c6oBAxAB"
+    // Correct YouTube WEB protobuf param for a channel's "Posts" (Community) tab
+    private const val CHANNEL_POSTS_PARAMS = "EgVwb3N0cw=="
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -170,38 +171,56 @@ object InnerTubeClient {
         browsePage(YT_MUSIC_HUB_ID)
     }
 
-    suspend fun getShortsPage(): FeedPage = withContext(Dispatchers.IO) {
-        val homeShorts = runCatching { browsePage("FEwhat_to_watch") }
-            .getOrNull()
-            ?.takeIf { it.shorts.isNotEmpty() }
+    /**
+     * Fetches diverse Shorts from Home, Subscriptions, and YouTube's real reel_watch_sequence
+     * algorithm so Shorts don't repeat the same few items on every open/refresh.
+     */
+    suspend fun getFreshShortsFeed(seenIds: Set<String>): Pair<List<VideoItem>, String?> =
+        withContext(Dispatchers.IO) {
+            val pool = ArrayList<VideoItem>(32)
+            val added = HashSet<String>(32)
 
-        if (homeShorts != null) {
-            return@withContext FeedPage(
-                videos = emptyList(),
-                shorts = homeShorts.shorts,
-                continuationToken = homeShorts.continuationToken
-            )
+            fun collect(items: List<VideoItem>) {
+                for (item in items) {
+                    if (added.add(item.videoId)) pool.add(item)
+                }
+            }
+
+            // 1. Collect seed Shorts from Home & Subscriptions
+            val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
+            homePage?.shorts?.let(::collect)
+
+            if (authSession.isLoggedIn) {
+                runCatching { browsePage("FEsubscriptions").shorts }.getOrNull()?.let(::collect)
+            }
+
+            // 2. If we have a seed Short, ask YouTube's real Shorts algorithm (reel_watch_sequence)
+            var nextSeqToken: String? = null
+            val unseenSeed = pool.firstOrNull { !seenIds.contains(it.videoId) } ?: pool.randomOrNull()
+            if (unseenSeed != null) {
+                val details = runCatching {
+                    getShortDetails(unseenSeed.videoId, unseenSeed.reelParams)
+                }.getOrNull()
+                val seq = details?.sequenceContinuation
+                if (!seq.isNullOrBlank()) {
+                    val seqRes = runCatching { getShortsSequence(seq) }.getOrNull()
+                    if (seqRes != null) {
+                        collect(seqRes.first)
+                        nextSeqToken = seqRes.second
+                    }
+                }
+            }
+
+            // 3. Also pull one continuation hop from Home if pool is still small
+            val homeCont = homePage?.continuationToken
+            if (pool.size < 12 && !homeCont.isNullOrBlank()) {
+                runCatching { continueBrowse(homeCont).shorts }.getOrNull()?.let(::collect)
+            }
+
+            val unseen = pool.filter { !seenIds.contains(it.videoId) }
+            val result = if (unseen.isNotEmpty()) unseen.shuffled() else pool.shuffled()
+            result to nextSeqToken
         }
-
-        val subShorts = runCatching { browsePage("FEsubscriptions") }
-            .getOrNull()
-            ?.takeIf { it.shorts.isNotEmpty() }
-
-        if (subShorts != null) {
-            return@withContext FeedPage(
-                videos = emptyList(),
-                shorts = subShorts.shorts,
-                continuationToken = subShorts.continuationToken
-            )
-        }
-
-        val feShorts = runCatching { browsePage("FEshorts") }.getOrNull()
-        if (feShorts != null && feShorts.shorts.isNotEmpty()) {
-            return@withContext feShorts
-        }
-
-        FeedPage(videos = emptyList(), shorts = emptyList())
-    }
 
     suspend fun getShortDetails(videoId: String, reelParams: String = ""): ShortDetails? =
         withContext(Dispatchers.IO) {
@@ -269,6 +288,7 @@ object InnerTubeClient {
 
             var continuation: String? = null
 
+            // 1. Check Subscriptions feed for Community Posts
             if (authSession.isLoggedIn) {
                 val subPage = runCatching { browsePage("FEsubscriptions") }.getOrNull()
                 if (subPage != null) {
@@ -277,22 +297,25 @@ object InnerTubeClient {
                 }
             }
 
+            // 2. Check Home feed for Community Posts
             val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
             if (homePage != null) {
                 addAll(homePage.posts)
                 if (continuation.isNullOrBlank()) continuation = homePage.continuationToken
             }
 
-            if (collected.size < 4 && subscribedChannels.isNotEmpty()) {
+            // 3. Pull real Community Posts from the user's subscribed channels using EgVwb3N0cw==
+            if (collected.size < 8 && subscribedChannels.isNotEmpty()) {
                 val candidates = subscribedChannels
+                    .filter { it.channelId.startsWith("UC") }
                     .sortedByDescending { it.hasNewActivity }
-                    .take(6)
+                    .take(10)
                 for (ch in candidates) {
                     val chPosts = runCatching {
                         browsePage(ch.channelId, CHANNEL_POSTS_PARAMS).posts
                     }.getOrDefault(emptyList())
                     addAll(chPosts)
-                    if (collected.size >= 12) break
+                    if (collected.size >= 15) break
                 }
             }
 
@@ -778,12 +801,12 @@ object InnerTubeClient {
                     ?.takeIf { it.isNotBlank() }?.let {
                         if (it.startsWith("@")) channelHandle = it else channelName = it
                     }
-                readLastThumbnail(
-                    bar.optJSONObject("avatar")
-                        ?.optJSONObject("avatarViewModel")
-                        ?.optJSONObject("image")
-                        ?.optJSONArray("sources")
-                ).takeIf { it.isNotBlank() }?.let { channelAvatarUrl = it }
+                findAvatarUrlRecursive(bar)?.let { channelAvatarUrl = it }
+            }
+
+            // Fallback: find any avatarViewModel or channelThumbnail inside overlay
+            if (channelAvatarUrl.isBlank()) {
+                findAvatarUrlRecursive(overlay)?.let { channelAvatarUrl = it }
             }
 
             findObjectByKey(overlay, "shortsVideoTitleViewModel")?.let { tv ->
@@ -838,6 +861,38 @@ object InnerTubeClient {
         )
     }
 
+    private fun findAvatarUrlRecursive(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+                    ?.let { arr ->
+                        val url = readLastThumbnail(arr)
+                        if (url.isNotBlank()) return url
+                    }
+                node.optJSONObject("channelThumbnail")
+                    ?.optJSONArray("thumbnails")
+                    ?.let { arr ->
+                        val url = readLastThumbnail(arr)
+                        if (url.isNotBlank()) return url
+                    }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = findAvatarUrlRecursive(node.opt(keys.next()))
+                    if (!found.isNullOrBlank()) return found
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val found = findAvatarUrlRecursive(node.opt(i))
+                    if (!found.isNullOrBlank()) return found
+                }
+            }
+        }
+        return null
+    }
+
     private fun walkAll(
         node: Any?,
         videos: MutableList<VideoItem>,
@@ -870,7 +925,12 @@ object InnerTubeClient {
                     return
                 }
 
-                val postObj = node.optJSONObject("backstagePostRenderer")
+                // Community Posts (handles backstagePostThreadRenderer, backstagePostRenderer, sharedPostRenderer, postRenderer)
+                val threadPost = node.optJSONObject("backstagePostThreadRenderer")
+                    ?.optJSONObject("post")
+                val postObj = threadPost?.optJSONObject("backstagePostRenderer")
+                    ?: threadPost?.optJSONObject("sharedPostRenderer")
+                    ?: node.optJSONObject("backstagePostRenderer")
                     ?: node.optJSONObject("sharedPostRenderer")
                     ?: node.optJSONObject("postRenderer")
                 if (postObj != null) {
@@ -1176,6 +1236,7 @@ object InnerTubeClient {
             obj.optJSONObject("authorThumbnail")?.optJSONArray("thumbnails")
         )
         val contentText = readText(obj.optJSONObject("contentText"))
+            .ifBlank { readText(obj.optJSONObject("content")) }
         val published = readText(obj.optJSONObject("publishedTimeText"))
         val likes = readText(obj.optJSONObject("voteCount"))
 
@@ -1191,6 +1252,12 @@ object InnerTubeClient {
                     ?.optJSONObject(0)
                     ?.optJSONObject("backstageImageRenderer")
                     ?.optJSONObject("image")
+                    ?.optJSONArray("thumbnails")
+            )
+        }.ifBlank {
+            readLastThumbnail(
+                attachment?.optJSONObject("videoRenderer")
+                    ?.optJSONObject("thumbnail")
                     ?.optJSONArray("thumbnails")
             )
         }
