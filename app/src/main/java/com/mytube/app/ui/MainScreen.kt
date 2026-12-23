@@ -8,50 +8,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,39 +47,57 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.mytube.app.data.innertube.HomeFeedEntry
 import com.mytube.app.data.innertube.VideoItem
+import com.mytube.app.ui.components.AccentRed
+import com.mytube.app.ui.components.AllSubscriptionsScreen
+import com.mytube.app.ui.components.AppIcons
+import com.mytube.app.ui.components.BellWithBadge
+import com.mytube.app.ui.components.BgDark
+import com.mytube.app.ui.components.ChannelAvatarStrip
+import com.mytube.app.ui.components.CommunityPostCard
+import com.mytube.app.ui.components.EmptySignInState
+import com.mytube.app.ui.components.MainTopBar
+import com.mytube.app.ui.components.ModernBottomNavBar
+import com.mytube.app.ui.components.ModernVideoCard
+import com.mytube.app.ui.components.PillBg
+import com.mytube.app.ui.components.ShortsPairCard
+import com.mytube.app.ui.components.StackedPlaylistCard
+import com.mytube.app.ui.components.TextMuted
+import com.mytube.app.ui.components.TopPillStrip
+import com.mytube.app.ui.components.TopicChipsRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val keyboardController = LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
 
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     var showLoginScreen by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
+    var showCreateSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedYouFilter by rememberSaveable { mutableStateOf("Recents") }
 
-    // Refresh / Chip change / Tab change වුණාම උඩට scroll කිරීම
+    val toast: (String) -> Unit = { msg ->
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
+
     LaunchedEffect(uiState.scrollToTopTrigger) {
         if (uiState.scrollToTopTrigger > 0) {
             listState.scrollToItem(0)
         }
     }
 
-    // Unlimited Scroll: අන්තිම වීඩියෝ 4ට කලින්ම ඊළඟ page එක load කිරීම
     val shouldLoadMore by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -124,341 +124,456 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         return
     }
 
+    BackHandler(
+        enabled = isSearchOpen ||
+            uiState.activeQuery != null ||
+            uiState.showAllSubscriptions ||
+            uiState.selectedPlaylist != null ||
+            uiState.bottomTab != BottomTab.HOME ||
+            uiState.topPill != TopPill.HOME
+    ) {
+        when {
+            uiState.showAllSubscriptions -> viewModel.closeAllSubscriptions()
+            uiState.selectedPlaylist != null -> viewModel.closePlaylist()
+            isSearchOpen || uiState.activeQuery != null -> {
+                isSearchOpen = false
+                searchText = ""
+                viewModel.clearSearch()
+            }
+            uiState.bottomTab != BottomTab.HOME -> viewModel.selectBottomTab(BottomTab.HOME)
+            uiState.topPill != TopPill.HOME -> viewModel.selectTopPill(TopPill.HOME)
+        }
+    }
+
     if (showAccountDialog) {
         val session = uiState.authSession
         AlertDialog(
+            containerColor = Color(0xFF212121),
             onDismissRequest = { showAccountDialog = false },
             title = {
                 Text(
-                    text = session.accountName.ifBlank { "Signed in to YouTube" },
+                    text = if (session.isLoggedIn) {
+                        session.accountName.ifBlank { "Signed in to YouTube" }
+                    } else "Account",
+                    color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Column {
-                    if (session.accountHandle.isNotBlank()) {
+                    if (session.isLoggedIn) {
+                        if (session.accountHandle.isNotBlank()) {
+                            Text(text = session.accountHandle, color = TextMuted)
+                            Spacer(modifier = Modifier.height(6.dp))
+                        }
                         Text(
-                            text = session.accountHandle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Home, Shorts, Posts, Subscriptions & Playlists are synced.",
+                            color = Color(0xFFDCDCDC)
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                    } else {
+                        Text(
+                            text = "Sign in to load your YouTube subscriptions, playlists, and personalized algorithm feed.",
+                            color = Color(0xFFDCDCDC)
+                        )
                     }
-                    Text("Your personalized Home, Subscriptions, and Watch History are synced.")
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showAccountDialog = false
-                        viewModel.logout()
+                        if (session.isLoggedIn) viewModel.logout() else showLoginScreen = true
                     }
                 ) {
-                    Text("Sign out", color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = if (session.isLoggedIn) "Sign out" else "Sign in",
+                        color = AccentRed
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAccountDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = Color.White)
                 }
             }
         )
     }
 
-    BackHandler(
-        enabled = isSearchOpen || uiState.activeQuery != null || uiState.activeTab != FeedTab.HOME
-    ) {
-        when {
-            isSearchOpen || uiState.activeQuery != null -> {
-                isSearchOpen = false
-                searchText = ""
-                viewModel.loadTab(uiState.activeTab)
-            }
-            uiState.activeTab != FeedTab.HOME -> {
-                viewModel.selectTab(FeedTab.HOME)
+    if (showCreateSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showCreateSheet = false },
+            sheetState = sheetState,
+            containerColor = Color(0xFF212121)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Quick Actions",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                SheetActionRow("Search YouTube") {
+                    showCreateSheet = false
+                    isSearchOpen = true
+                    viewModel.selectBottomTab(BottomTab.HOME)
+                }
+                SheetActionRow("Refresh Feed") {
+                    showCreateSheet = false
+                    viewModel.refreshCurrentView()
+                }
+                SheetActionRow("Explore Shorts") {
+                    showCreateSheet = false
+                    viewModel.selectBottomTab(BottomTab.SHORTS)
+                }
+                SheetActionRow(
+                    if (uiState.authSession.isLoggedIn) "Manage Account" else "Sign in to YouTube"
+                ) {
+                    showCreateSheet = false
+                    if (uiState.authSession.isLoggedIn) showAccountDialog = true else showLoginScreen = true
+                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                title = {
-                    if (isSearchOpen) {
-                        TextField(
-                            value = searchText,
-                            onValueChange = { searchText = it },
-                            placeholder = { Text("Search YouTube...") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    keyboardController?.hide()
-                                    viewModel.search(searchText)
-                                }
-                            ),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        val headerTitle = uiState.activeQuery
-                            ?: if (uiState.activeTab == FeedTab.HOME) "MyTube" else uiState.activeTab.label
-                        Text(
-                            text = headerTitle,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (isSearchOpen || uiState.activeQuery != null) {
-                        IconButton(onClick = {
-                            isSearchOpen = false
-                            searchText = ""
-                            viewModel.loadTab(uiState.activeTab)
-                        }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
-                            )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgDark)
+    ) {
+        // Main Content Area
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                uiState.showAllSubscriptions -> {
+                    AllSubscriptionsScreen(
+                        channels = uiState.allChannels.ifEmpty { uiState.channels },
+                        sortMode = uiState.sortMode,
+                        onSortChange = viewModel::setSortMode,
+                        onBack = viewModel::closeAllSubscriptions,
+                        onSearchClick = {
+                            viewModel.closeAllSubscriptions()
+                            viewModel.selectBottomTab(BottomTab.HOME)
+                            isSearchOpen = true
+                        },
+                        onChannelClick = { ch ->
+                            viewModel.closeAllSubscriptions()
+                            viewModel.search(ch.name)
                         }
-                    }
-                },
-                actions = {
-                    if (isSearchOpen) {
-                        if (searchText.isNotEmpty()) {
-                            IconButton(onClick = { searchText = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
-                            }
-                        }
-                        IconButton(onClick = {
-                            keyboardController?.hide()
-                            viewModel.search(searchText)
-                        }) {
-                            Icon(Icons.Default.Search, contentDescription = "Submit search")
-                        }
-                    } else {
-                        IconButton(onClick = { isSearchOpen = true }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
-                        }
-                        IconButton(onClick = { viewModel.refresh() }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                        }
-                        IconButton(
-                            onClick = {
-                                if (uiState.authSession.isLoggedIn) {
-                                    showAccountDialog = true
-                                } else {
-                                    showLoginScreen = true
-                                }
-                            }
-                        ) {
-                            val avatar = uiState.authSession.avatarUrl
-                            if (uiState.authSession.isLoggedIn && avatar.isNotBlank()) {
-                                AsyncImage(
-                                    model = avatar,
-                                    contentDescription = "Account",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.AccountCircle,
-                                    contentDescription = "Account",
-                                    tint = if (uiState.authSession.isLoggedIn) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
-            )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                NavigationBarItem(
-                    selected = uiState.activeTab == FeedTab.HOME && uiState.activeQuery == null,
-                    onClick = {
-                        isSearchOpen = false
-                        viewModel.selectTab(FeedTab.HOME)
-                    },
-                    icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                    label = { Text("Home") }
-                )
-                NavigationBarItem(
-                    selected = uiState.activeTab == FeedTab.SUBSCRIPTIONS && uiState.activeQuery == null,
-                    onClick = {
-                        isSearchOpen = false
-                        viewModel.selectTab(FeedTab.SUBSCRIPTIONS)
-                    },
-                    icon = {
-                        Icon(
-                            Icons.AutoMirrored.Filled.List,
-                            contentDescription = "Subscriptions"
-                        )
-                    },
-                    label = { Text("Subscriptions") }
-                )
-                NavigationBarItem(
-                    selected = uiState.activeTab == FeedTab.HISTORY && uiState.activeQuery == null,
-                    onClick = {
-                        isSearchOpen = false
-                        viewModel.selectTab(FeedTab.HISTORY)
-                    },
-                    icon = { Icon(Icons.Default.DateRange, contentDescription = "History") },
-                    label = { Text("History") }
-                )
-            }
-        }
-    ) { innerPadding ->
-        val needsSignIn = !uiState.authSession.isLoggedIn &&
-            uiState.activeQuery == null &&
-            (uiState.activeTab == FeedTab.SUBSCRIPTIONS || uiState.activeTab == FeedTab.HISTORY)
 
-        val showChips = uiState.activeTab == FeedTab.HOME &&
-            uiState.activeQuery == null &&
-            uiState.chips.isNotEmpty()
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-        ) {
-            if (showChips) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(
-                        items = uiState.chips,
-                        key = { it.title }
-                    ) { chip ->
-                        val isSelected = uiState.selectedChipTitle == chip.title
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.selectChip(chip) },
-                            label = {
-                                Text(
-                                    text = chip.title,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color.White,
-                                selectedLabelColor = Color.Black
-                            )
-                        )
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    needsSignIn -> {
-                        Column(
+                uiState.selectedPlaylist != null -> {
+                    val pl = uiState.selectedPlaylist!!
+                    Column(modifier = Modifier.fillMaxSize().background(BgDark)) {
+                        Row(
                             modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(54.dp)
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Sign in to view your ${uiState.activeTab.label}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(onClick = { showLoginScreen = true }) {
-                                Text("Sign in to YouTube")
+                            IconButton(onClick = viewModel::closePlaylist) {
+                                Icon(AppIcons.ArrowBack, contentDescription = "Back", tint = Color.White)
                             }
-                        }
-                    }
-                    uiState.isLoading -> {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
-                    uiState.error != null -> {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
                             Text(
-                                text = uiState.error ?: "Error",
-                                color = MaterialTheme.colorScheme.error
+                                text = pl.title,
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(onClick = { viewModel.refresh() }) {
-                                Text("Retry")
-                            }
                         }
-                    }
-                    uiState.videos.isEmpty() -> {
-                        Text(
-                            text = "No videos found",
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    }
-                    else -> {
-                        PullToRefreshBox(
+                        VideoListFeed(
+                            videos = uiState.videos,
+                            isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
-                            onRefresh = { viewModel.refresh() },
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            LazyColumn(
-                                state = listState,
-                                contentPadding = PaddingValues(
-                                    top = 8.dp,
-                                    bottom = innerPadding.calculateBottomPadding() + 16.dp
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(
-                                    items = uiState.videos,
-                                    key = { it.videoId },
-                                    contentType = { "video_card" }
-                                ) { video ->
-                                    VideoCard(
-                                        video = video,
-                                        onClick = {
-                                            Toast.makeText(
-                                                context,
-                                                "Selected: ${video.videoId}",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
+                            isLoadingMore = uiState.isLoadingMore,
+                            error = uiState.error,
+                            listState = listState,
+                            isMusicStyle = false,
+                            onRefresh = viewModel::refreshCurrentView,
+                            onVideoClick = { toast("Selected: ${it.videoId}") }
+                        )
+                    }
+                }
+
+                uiState.bottomTab == BottomTab.SHORTS -> {
+                    ShortsScreen(
+                        shorts = uiState.shorts,
+                        initialVideoId = uiState.initialShortId,
+                        isLoading = uiState.isShortsLoading,
+                        error = uiState.shortsError,
+                        onRetry = viewModel::loadShorts,
+                        onLoadMore = viewModel::loadMoreShorts,
+                        onSearchClick = {
+                            viewModel.selectBottomTab(BottomTab.HOME)
+                            isSearchOpen = true
+                        },
+                        onActionMessage = toast
+                    )
+                }
+
+                uiState.bottomTab == BottomTab.YOU -> {
+                    YouLibraryScreen(
+                        uiState = uiState,
+                        selectedFilter = selectedYouFilter,
+                        onSelectFilter = { selectedYouFilter = it },
+                        onAccountClick = {
+                            if (uiState.authSession.isLoggedIn) showAccountDialog = true
+                            else showLoginScreen = true
+                        },
+                        onSearchClick = {
+                            viewModel.selectBottomTab(BottomTab.HOME)
+                            isSearchOpen = true
+                        },
+                        onBellClick = { toast("Notifications") },
+                        onPlaylistClick = viewModel::openPlaylist,
+                        onSignInClick = { showLoginScreen = true }
+                    )
+                }
+
+                else -> {
+                    Column(modifier = Modifier.fillMaxSize().background(BgDark)) {
+                        MainTopBar(
+                            isSearchOpen = isSearchOpen,
+                            searchText = searchText,
+                            onSearchTextChange = { searchText = it },
+                            onSubmitSearch = {
+                                keyboard?.hide()
+                                viewModel.search(searchText)
+                            },
+                            onOpenSearch = { isSearchOpen = true },
+                            onCloseSearch = {
+                                isSearchOpen = false
+                                searchText = ""
+                                if (uiState.activeQuery != null) viewModel.clearSearch()
+                            },
+                            onBellClick = { toast("Notifications") }
+                        )
+
+                        if (uiState.activeQuery == null) {
+                            TopPillStrip(
+                                selectedPill = uiState.topPill,
+                                onPlusClick = { viewModel.selectTopPill(TopPill.MORE) },
+                                onSelectPill = viewModel::selectTopPill
+                            )
+                            if (uiState.topPill == TopPill.MORE && uiState.chips.isNotEmpty()) {
+                                TopicChipsRow(
+                                    chips = uiState.chips,
+                                    selectedChipTitle = uiState.selectedChipTitle,
+                                    onSelectChip = viewModel::selectChip
+                                )
+                            }
+                        }
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            when {
+                                uiState.activeQuery != null -> {
+                                    VideoListFeed(
+                                        videos = uiState.videos,
+                                        isLoading = uiState.isLoading,
+                                        isRefreshing = uiState.isRefreshing,
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        error = uiState.error,
+                                        listState = listState,
+                                        isMusicStyle = false,
+                                        onRefresh = viewModel::refreshCurrentView,
+                                        onVideoClick = { toast("Selected: ${it.videoId}") }
                                     )
                                 }
 
-                                if (uiState.isLoadingMore) {
-                                    item(key = "loading_more", contentType = "loader") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 16.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(28.dp),
-                                                strokeWidth = 2.5.dp
+                                uiState.topPill == TopPill.HOME || uiState.topPill == TopPill.MORE -> {
+                                    HomeMixedFeed(
+                                        entries = uiState.homeEntries,
+                                        isLoading = uiState.isLoading,
+                                        isRefreshing = uiState.isRefreshing,
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        error = uiState.error,
+                                        listState = listState,
+                                        onRefresh = viewModel::refreshCurrentView,
+                                        onVideoClick = { toast("Selected: ${it.videoId}") },
+                                        onShortClick = viewModel::openShortInShortsTab
+                                    )
+                                }
+
+                                uiState.topPill == TopPill.POSTS -> {
+                                    PostsFeed(
+                                        uiState = uiState,
+                                        listState = listState,
+                                        onRefresh = viewModel::refreshCurrentView,
+                                        onSignInClick = { showLoginScreen = true },
+                                        onPostClick = { toast("Post: ${it.authorHandle}") }
+                                    )
+                                }
+
+                                uiState.topPill == TopPill.SUBS -> {
+                                    if (!uiState.authSession.isLoggedIn) {
+                                        EmptySignInState(
+                                            message = "Sign in to view your subscriptions feed",
+                                            onSignInClick = { showLoginScreen = true }
+                                        )
+                                    } else {
+                                        VideoListFeed(
+                                            videos = uiState.videos,
+                                            isLoading = uiState.isLoading,
+                                            isRefreshing = uiState.isRefreshing,
+                                            isLoadingMore = uiState.isLoadingMore,
+                                            error = uiState.error,
+                                            listState = listState,
+                                            isMusicStyle = false,
+                                            headerContent = {
+                                                ChannelAvatarStrip(
+                                                    channels = uiState.channels,
+                                                    isLiveStyle = false,
+                                                    showAllButton = true,
+                                                    onAllClick = viewModel::openAllSubscriptions,
+                                                    onChannelClick = { ch -> viewModel.search(ch.name) }
+                                                )
+                                            },
+                                            onRefresh = viewModel::refreshCurrentView,
+                                            onVideoClick = { toast("Selected: ${it.videoId}") }
+                                        )
+                                    }
+                                }
+
+                                uiState.topPill == TopPill.LIVE -> {
+                                    val liveChannels = remember(uiState.videos) {
+                                        uiState.videos.distinctBy { it.channelName }.take(10).mapIndexed { idx, v ->
+                                            com.mytube.app.data.innertube.SubscribedChannel(
+                                                channelId = "live_$idx",
+                                                name = v.channelName.ifBlank { "Live" },
+                                                handle = v.displayHandle,
+                                                avatarUrl = v.channelAvatarUrl,
+                                                isLive = true
                                             )
                                         }
                                     }
+                                    VideoListFeed(
+                                        videos = uiState.videos,
+                                        isLoading = uiState.isLoading,
+                                        isRefreshing = uiState.isRefreshing,
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        error = uiState.error,
+                                        listState = listState,
+                                        isMusicStyle = false,
+                                        headerContent = {
+                                            ChannelAvatarStrip(
+                                                channels = liveChannels,
+                                                isLiveStyle = true,
+                                                showAllButton = false,
+                                                onChannelClick = { ch -> viewModel.search(ch.name) }
+                                            )
+                                        },
+                                        onRefresh = viewModel::refreshCurrentView,
+                                        onVideoClick = { toast("Live: ${it.videoId}") }
+                                    )
                                 }
+
+                                uiState.topPill == TopPill.MUSIC -> {
+                                    VideoListFeed(
+                                        videos = uiState.videos,
+                                        isLoading = uiState.isLoading,
+                                        isRefreshing = uiState.isRefreshing,
+                                        isLoadingMore = uiState.isLoadingMore,
+                                        error = uiState.error,
+                                        listState = listState,
+                                        isMusicStyle = true,
+                                        onRefresh = viewModel::refreshCurrentView,
+                                        onVideoClick = { toast("Music: ${it.videoId}") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fixed Bottom Navigation Bar matching all screenshots
+        ModernBottomNavBar(
+            selectedTab = uiState.bottomTab,
+            avatarUrl = uiState.authSession.avatarUrl,
+            isLoggedIn = uiState.authSession.isLoggedIn,
+            onSelectTab = viewModel::selectBottomTab,
+            onCreateClick = { showCreateSheet = true }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeMixedFeed(
+    entries: List<HomeFeedEntry>,
+    isLoading: Boolean,
+    isRefreshing: Boolean,
+    isLoadingMore: Boolean,
+    error: String?,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onRefresh: () -> Unit,
+    onVideoClick: (VideoItem) -> Unit,
+    onShortClick: (VideoItem) -> Unit
+) {
+    when {
+        isLoading && entries.isEmpty() -> {
+            Box(modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        error != null && entries.isEmpty() -> {
+            ErrorRetryBox(message = error, onRetry = onRefresh)
+        }
+        else -> {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(
+                        items = entries,
+                        key = { it.key },
+                        contentType = { if (it is HomeFeedEntry.ShortsPairEntry) "shorts_pair" else "video" }
+                    ) { entry ->
+                        when (entry) {
+                            is HomeFeedEntry.ShortsPairEntry -> {
+                                ShortsPairCard(
+                                    left = entry.left,
+                                    right = entry.right,
+                                    onShortClick = onShortClick
+                                )
+                            }
+                            is HomeFeedEntry.VideoCardEntry -> {
+                                ModernVideoCard(
+                                    video = entry.video,
+                                    onClick = { onVideoClick(entry.video) }
+                                )
+                            }
+                        }
+                    }
+                    if (isLoadingMore) {
+                        item(key = "home_more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = AccentRed,
+                                    modifier = Modifier.size(26.dp),
+                                    strokeWidth = 2.5.dp
+                                )
                             }
                         }
                     }
@@ -468,77 +583,289 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VideoCard(
-    video: VideoItem,
-    onClick: () -> Unit
+private fun VideoListFeed(
+    videos: List<VideoItem>,
+    isLoading: Boolean,
+    isRefreshing: Boolean,
+    isLoadingMore: Boolean,
+    error: String?,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    isMusicStyle: Boolean,
+    headerContent: (@Composable () -> Unit)? = null,
+    onRefresh: () -> Unit,
+    onVideoClick: (VideoItem) -> Unit
 ) {
-    val context = LocalContext.current
-    val imageRequest = remember(video.thumbnailUrl) {
-        ImageRequest.Builder(context)
-            .data(video.thumbnailUrl)
-            .crossfade(true)
-            .build()
+    when {
+        isLoading && videos.isEmpty() -> {
+            Box(modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        error != null && videos.isEmpty() -> {
+            ErrorRetryBox(message = error, onRetry = onRefresh)
+        }
+        else -> {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (headerContent != null) {
+                        item(key = "header") { headerContent() }
+                    }
+                    items(
+                        items = videos,
+                        key = { it.videoId },
+                        contentType = { "video" }
+                    ) { video ->
+                        ModernVideoCard(
+                            video = video,
+                            isMusicStyle = isMusicStyle,
+                            onClick = { onVideoClick(video) }
+                        )
+                    }
+                    if (isLoadingMore) {
+                        item(key = "load_more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = AccentRed,
+                                    modifier = Modifier.size(26.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PostsFeed(
+    uiState: FeedUiState,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onRefresh: () -> Unit,
+    onSignInClick: () -> Unit,
+    onPostClick: (com.mytube.app.data.innertube.CommunityPost) -> Unit
+) {
+    when {
+        !uiState.authSession.isLoggedIn && uiState.posts.isEmpty() -> {
+            EmptySignInState(
+                message = "Sign in to view community Posts from creators you follow",
+                onSignInClick = onSignInClick
+            )
+        }
+        uiState.isLoading && uiState.posts.isEmpty() -> {
+            Box(modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        uiState.posts.isEmpty() -> {
+            ErrorRetryBox(
+                message = uiState.error ?: "No community posts found right now",
+                onRetry = onRefresh
+            )
+        }
+        else -> {
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items = uiState.posts, key = { it.postId }) { post ->
+                        CommunityPostCard(post = post, onClick = { onPostClick(post) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YouLibraryScreen(
+    uiState: FeedUiState,
+    selectedFilter: String,
+    onSelectFilter: (String) -> Unit,
+    onAccountClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onBellClick: () -> Unit,
+    onPlaylistClick: (com.mytube.app.data.innertube.PlaylistItem) -> Unit,
+    onSignInClick: () -> Unit
+) {
+    val filters = listOf("Recents", "Downloaded", "Playlists", "Music")
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .fillMaxSize()
+            .background(BgDark)
     ) {
-        Box(
+        // Top header matching Screenshot 10
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .statusBarsPadding()
+                .height(54.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = video.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            if (video.duration.isNotBlank()) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(PillBg)
+                    .clickable(onClick = onAccountClick)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = video.duration,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = if (uiState.authSession.isLoggedIn && uiState.authSession.accountName.isNotBlank()) {
+                        uiState.authSession.accountName.take(14)
+                    } else "Accounts",
                     color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .background(
-                            color = Color.Black.copy(alpha = 0.8f),
-                            shape = RoundedCornerShape(4.dp)
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
                 )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = AppIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            BellWithBadge(badgeText = "9+", onClick = onBellClick)
+            IconButton(onClick = onSearchClick) {
+                Icon(AppIcons.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(23.dp))
+            }
+            IconButton(onClick = onAccountClick) {
+                Icon(AppIcons.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(23.dp))
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+        // Filter Chips matching Screenshot 10
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = video.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (video.subtitle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = video.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            items(items = filters, key = { it }) { filter ->
+                val isSelected = selectedFilter == filter
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSelected) Color(0xFF3A3A3A) else PillBg)
+                        .clickable { onSelectFilter(filter) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = filter,
+                        color = Color.White,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (filter == "Recents") {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = AppIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
             }
         }
+
+        if (!uiState.authSession.isLoggedIn) {
+            EmptySignInState(
+                message = "Sign in to access Liked videos, Watch later, Saved Shorts & Playlists",
+                onSignInClick = onSignInClick
+            )
+        } else if (uiState.isLoading && uiState.playlists.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
+            }
+        } else {
+            val filtered = remember(uiState.playlists, selectedFilter) {
+                when (selectedFilter) {
+                    "Playlists" -> uiState.playlists.filter {
+                        it.playlistId != "LL" && it.playlistId != "WL"
+                    }
+                    "Music" -> uiState.playlists.filter {
+                        it.title.contains("music", ignoreCase = true) ||
+                            it.title.contains("song", ignoreCase = true)
+                    }
+                    else -> uiState.playlists
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 16.dp)
+            ) {
+                items(items = filtered, key = { it.playlistId }) { pl ->
+                    StackedPlaylistCard(
+                        item = pl,
+                        onClick = { onPlaylistClick(pl) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorRetryBox(
+    message: String,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = message, color = TextMuted)
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(onClick = onRetry) {
+            Text("Retry")
+        }
+    }
+}
+
+@Composable
+private fun SheetActionRow(
+    title: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = title, color = Color.White, fontSize = 16.sp)
     }
 }
