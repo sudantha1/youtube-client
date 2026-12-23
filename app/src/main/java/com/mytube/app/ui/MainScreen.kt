@@ -310,7 +310,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             }
                         }
                         VideoListFeed(
-                            videos = uiState.videos,
+                            videos = uiState.detailVideos,
                             isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
                             isLoadingMore = uiState.isLoadingMore,
@@ -358,7 +358,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             )
                         }
                         VideoListFeed(
-                            videos = uiState.videos,
+                            videos = uiState.detailVideos,
                             isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
                             isLoadingMore = uiState.isLoadingMore,
@@ -376,9 +376,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         shorts = uiState.shorts,
                         shortDetailsMap = uiState.shortDetails,
                         initialVideoId = uiState.initialShortId,
+                        refreshTrigger = uiState.shortsRefreshTrigger,
                         isLoading = uiState.isShortsLoading,
                         error = uiState.shortsError,
-                        onRetry = viewModel::loadShorts,
+                        onRefresh = { viewModel.loadShorts(forceRefresh = true) },
                         onShortVisible = viewModel::loadShortDetails,
                         onLoadMore = viewModel::loadMoreShorts,
                         onSearchClick = { isSearchOpen = true },
@@ -460,7 +461,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         )
                                     } else {
                                         VideoListFeed(
-                                            videos = uiState.videos,
+                                            videos = uiState.subsVideos,
                                             isLoading = uiState.isLoading,
                                             isRefreshing = uiState.isRefreshing,
                                             isLoadingMore = uiState.isLoadingMore,
@@ -484,7 +485,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
                                 TopPill.LIVE -> {
                                     VideoListFeed(
-                                        videos = uiState.videos,
+                                        videos = uiState.liveVideos,
                                         isLoading = uiState.isLoading,
                                         isRefreshing = uiState.isRefreshing,
                                         isLoadingMore = uiState.isLoadingMore,
@@ -506,7 +507,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
                                 TopPill.MUSIC -> {
                                     VideoListFeed(
-                                        videos = uiState.videos,
+                                        videos = uiState.musicVideos,
                                         isLoading = uiState.isLoading,
                                         isRefreshing = uiState.isRefreshing,
                                         isLoadingMore = uiState.isLoadingMore,
@@ -847,7 +848,7 @@ private fun YouLibraryScreen(
         } else {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 VideoListFeed(
-                    videos = uiState.videos,
+                    videos = uiState.detailVideos,
                     isLoading = uiState.isLoading,
                     isRefreshing = uiState.isRefreshing,
                     isLoadingMore = uiState.isLoadingMore,
