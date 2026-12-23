@@ -17,3 +17,18 @@ data class VideoItem(
             .filter { it.isNotBlank() }
             .joinToString(" • ")
 }
+
+@Immutable
+data class FeedChip(
+    val title: String,
+    val token: String? = null,
+    val params: String? = null,
+    val isSelected: Boolean = false
+)
+
+@Immutable
+data class FeedPage(
+    val videos: List<VideoItem>,
+    val continuationToken: String? = null,
+    val chips: List<FeedChip> = emptyList()
+)
