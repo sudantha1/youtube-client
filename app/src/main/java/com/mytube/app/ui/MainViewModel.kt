@@ -1,4 +1,4 @@
-වpackage com.mytube.app.ui
+package com.mytube.app.ui
 
 import android.app.Application
 import android.webkit.CookieManager
@@ -275,10 +275,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * YouTube Page-1 cache එකේ එකම වීඩියෝ ආයේ ආවොත්, ඒවා skip කරලා
-     * continuation token හරහා ඊළඟ pages වලින් brand-new වීඩියෝ අරන් එනවා.
-     */
     private suspend fun collectFreshHomeBatch(firstPage: FeedPage): FeedPage {
         val fresh = ArrayList<VideoItem>(24)
         val batchIds = HashSet<String>(32)
@@ -304,7 +300,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (fresh.isEmpty()) {
-            // Seen history එක පිරිලා නම් reset කරලා fresh list එක පෙන්නනවා
             seenHomeVideoIds.clear()
             rememberSeenHomeVideos(firstPage.videos)
             return firstPage
@@ -322,7 +317,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         for (v in videos) {
             seenHomeVideoIds.add(v.videoId)
         }
-        // Memory අඩුවෙන් තියාගන්න උපරිම 250ක් විතරක් මතක තියාගැනීම
         while (seenHomeVideoIds.size > 250) {
             val first = seenHomeVideoIds.firstOrNull() ?: break
             seenHomeVideoIds.remove(first)
