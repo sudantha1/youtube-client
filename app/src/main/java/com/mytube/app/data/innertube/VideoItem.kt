@@ -10,12 +10,69 @@ data class VideoItem(
     val viewCount: String,
     val publishedTime: String,
     val duration: String,
-    val thumbnailUrl: String
+    val thumbnailUrl: String,
+    val channelHandle: String = "",
+    val channelAvatarUrl: String = "",
+    val isShort: Boolean = false,
+    val isLive: Boolean = false,
+    val likeCount: String = "",
+    val commentCount: String = "",
+    val bookmarkCount: String = ""
 ) {
-    val subtitle: String
-        get() = listOf(channelName, viewCount, publishedTime)
+    val displayHandle: String
+        get() = when {
+            channelHandle.isNotBlank() -> channelHandle
+            channelName.isNotBlank() -> channelName
+            else -> "@creator"
+        }
+
+    val compactMeta: String
+        get() = listOf(viewCount, publishedTime)
             .filter { it.isNotBlank() }
-            .joinToString(" • ")
+            .joinToString("  ")
+}
+
+@Immutable
+data class CommunityPost(
+    val postId: String,
+    val authorName: String,
+    val authorHandle: String,
+    val authorAvatarUrl: String,
+    val contentText: String,
+    val imageUrl: String,
+    val publishedTime: String,
+    val likeCount: String,
+    val commentCount: String
+)
+
+@Immutable
+data class SubscribedChannel(
+    val channelId: String,
+    val name: String,
+    val handle: String,
+    val avatarUrl: String,
+    val isVerified: Boolean = false,
+    val hasNewActivity: Boolean = false,
+    val isLive: Boolean = false
+)
+
+enum class PlaylistBadgeType {
+    LIKE, CLOCK, SHORTS, PLAYLIST
+}
+
+@Immutable
+data class PlaylistItem(
+    val playlistId: String,
+    val title: String,
+    val subtitle: String,
+    val thumbnailUrl: String,
+    val badgeType: PlaylistBadgeType = PlaylistBadgeType.PLAYLIST
+)
+
+enum class ChannelSortMode(val label: String) {
+    MOST_RELEVANT("Most relevant"),
+    NEW_ACTIVITY("New activity"),
+    A_Z("A-Z")
 }
 
 @Immutable
@@ -26,9 +83,30 @@ data class FeedChip(
     val isSelected: Boolean = false
 )
 
+sealed interface HomeFeedEntry {
+    val key: String
+
+    @Immutable
+    data class VideoCardEntry(
+        val video: VideoItem,
+        override val key: String
+    ) : HomeFeedEntry
+
+    @Immutable
+    data class ShortsPairEntry(
+        val left: VideoItem,
+        val right: VideoItem?,
+        override val key: String
+    ) : HomeFeedEntry
+}
+
 @Immutable
 data class FeedPage(
     val videos: List<VideoItem>,
+    val shorts: List<VideoItem> = emptyList(),
+    val posts: List<CommunityPost> = emptyList(),
+    val channels: List<SubscribedChannel> = emptyList(),
+    val playlists: List<PlaylistItem> = emptyList(),
     val continuationToken: String? = null,
     val chips: List<FeedChip> = emptyList()
 )
