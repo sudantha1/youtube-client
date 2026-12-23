@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.mytube.app.data.innertube.ShortDetails
 import com.mytube.app.data.innertube.VideoItem
 import com.mytube.app.ui.components.AccentRed
 import com.mytube.app.ui.components.AppIcons
@@ -50,10 +50,12 @@ import com.mytube.app.ui.components.AppIcons
 @Composable
 fun ShortsScreen(
     shorts: List<VideoItem>,
+    shortDetailsMap: Map<String, ShortDetails>,
     initialVideoId: String?,
     isLoading: Boolean,
     error: String?,
     onRetry: () -> Unit,
+    onShortVisible: (VideoItem) -> Unit,
     onLoadMore: () -> Unit,
     onSearchClick: () -> Unit,
     onActionMessage: (String) -> Unit
@@ -89,7 +91,7 @@ fun ShortsScreen(
                     modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("No Shorts loaded", color = Color.White)
+                    Text("No Shorts found from your account feed", color = Color.White)
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(onClick = onRetry) {
                         Text("Reload Shorts")
@@ -108,6 +110,8 @@ fun ShortsScreen(
                 )
 
                 LaunchedEffect(pagerState.currentPage, shorts.size) {
+                    shorts.getOrNull(pagerState.currentPage)?.let(onShortVisible)
+                    shorts.getOrNull(pagerState.currentPage + 1)?.let(onShortVisible)
                     if (pagerState.currentPage >= shorts.size - 3) {
                         onLoadMore()
                     }
@@ -121,13 +125,13 @@ fun ShortsScreen(
                     val item = shorts.getOrNull(page) ?: return@VerticalPager
                     ShortPageItem(
                         item = item,
+                        details = shortDetailsMap[item.videoId],
                         onActionMessage = onActionMessage
                     )
                 }
             }
         }
 
-        // Floating top-right controls matching Screenshot 2
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -135,14 +139,6 @@ fun ShortsScreen(
                 .padding(top = 6.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { onActionMessage("Shorts Remix / Effects") }) {
-                Icon(
-                    imageVector = AppIcons.Sparkles,
-                    contentDescription = "Sparkles",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
             IconButton(onClick = onSearchClick) {
                 Icon(
                     imageVector = AppIcons.Search,
@@ -151,7 +147,7 @@ fun ShortsScreen(
                     modifier = Modifier.size(24.dp)
                 )
             }
-            IconButton(onClick = { onActionMessage("Shorts Options") }) {
+            IconButton(onClick = { onActionMessage("Shorts options") }) {
                 Icon(
                     imageVector = AppIcons.MoreHoriz,
                     contentDescription = "More",
@@ -166,12 +162,24 @@ fun ShortsScreen(
 @Composable
 private fun ShortPageItem(
     item: VideoItem,
+    details: ShortDetails?,
     onActionMessage: (String) -> Unit
 ) {
     var isPaused by remember(item.videoId) { mutableStateOf(true) }
     var isLiked by remember(item.videoId) { mutableStateOf(false) }
     var isSaved by remember(item.videoId) { mutableStateOf(false) }
-    var isSubscribed by remember(item.videoId) { mutableStateOf(false) }
+    var isSubscribed by remember(item.videoId, details?.isSubscribed) {
+        mutableStateOf(details?.isSubscribed == true)
+    }
+
+    val realTitle = details?.title?.ifBlank { item.title } ?: item.title
+    val realAuthor = details?.channelHandle?.ifBlank { details.channelName }
+        ?.ifBlank { item.displayAuthor }
+        ?: item.displayAuthor
+    val realAvatar = details?.channelAvatarUrl?.ifBlank { item.channelAvatarUrl }
+        ?: item.channelAvatarUrl
+    val likeLabel = details?.likeCount?.ifBlank { "Like" } ?: "Like"
+    val commentLabel = details?.commentCount?.ifBlank { "Comments" } ?: "Comments"
 
     Box(
         modifier = Modifier
@@ -186,12 +194,11 @@ private fun ShortPageItem(
     ) {
         AsyncImage(
             model = item.thumbnailUrl,
-            contentDescription = item.title,
+            contentDescription = realTitle,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
 
-        // Subtle top & bottom gradients for readability
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -205,31 +212,17 @@ private fun ShortPageItem(
                 )
         )
 
-        // Center Play / Download indicator overlay matching Screenshot 2
         if (isPaused) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = AppIcons.PlayFill,
-                    contentDescription = "Play",
-                    tint = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(44.dp)
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Icon(
-                    imageVector = AppIcons.DownloadBar,
-                    contentDescription = "Save offline",
-                    tint = Color.White.copy(alpha = 0.88f),
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clickable { onActionMessage("Download ready after player integration") }
-                )
-            }
+            Icon(
+                imageVector = AppIcons.PlayFill,
+                contentDescription = "Play",
+                tint = Color.White.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(48.dp)
+            )
         }
 
-        // Right-side vertical action bar
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -240,19 +233,19 @@ private fun ShortPageItem(
             ShortActionItem(
                 icon = if (isLiked) AppIcons.HeartFilled else AppIcons.HeartOutline,
                 tint = if (isLiked) AccentRed else Color.White,
-                label = item.likeCount.ifBlank { item.viewCount.ifBlank { "Like" } },
+                label = likeLabel,
                 onClick = { isLiked = !isLiked }
             )
             ShortActionItem(
                 icon = AppIcons.Comment,
                 tint = Color.White,
-                label = item.commentCount.ifBlank { "0" },
+                label = commentLabel,
                 onClick = { onActionMessage("Comments: ${item.videoId}") }
             )
             ShortActionItem(
                 icon = if (isSaved) AppIcons.BookmarkFilled else AppIcons.Bookmark,
                 tint = Color.White,
-                label = item.bookmarkCount.ifBlank { "Save" },
+                label = "Save",
                 onClick = { isSaved = !isSaved }
             )
             ShortActionItem(
@@ -267,7 +260,7 @@ private fun ShortPageItem(
                 label = "Remix",
                 onClick = { onActionMessage("Remix: ${item.videoId}") }
             )
-            // Square album/channel avatar badge
+
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -276,106 +269,80 @@ private fun ShortPageItem(
                     .background(Color(0xFF1F1F1F)),
                 contentAlignment = Alignment.Center
             ) {
-                if (item.channelAvatarUrl.isNotBlank()) {
+                if (realAvatar.isNotBlank()) {
                     AsyncImage(
-                        model = item.channelAvatarUrl,
+                        model = realAvatar,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                } else {
+                } else if (realAuthor.isNotBlank()) {
                     Text(
-                        text = item.displayHandle.removePrefix("@").take(4).uppercase(),
+                        text = realAuthor.removePrefix("@").take(2).uppercase(),
                         color = Color.White,
-                        fontSize = 8.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
 
-        // Bottom-left creator handle + Subscribe pill + Title
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 12.dp, end = 82.dp, bottom = 16.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (item.channelAvatarUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = item.channelAvatarUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                    )
-                } else {
+            if (realAuthor.isNotBlank() || realAvatar.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (realAvatar.isNotBlank()) {
+                        AsyncImage(
+                            model = realAvatar,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    if (realAuthor.isNotBlank()) {
+                        Text(
+                            text = realAuthor,
+                            color = Color.White,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                    }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF282828)),
-                        contentAlignment = Alignment.Center
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isSubscribed) Color(0xFF2E2E2E) else Color.White)
+                            .clickable { isSubscribed = !isSubscribed }
+                            .padding(horizontal = 13.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = item.displayHandle.removePrefix("@").take(1).uppercase(),
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            text = if (isSubscribed) "Subscribed" else "Subscribe",
+                            color = if (isSubscribed) Color.White else Color.Black,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (realTitle.isNotBlank()) {
                 Text(
-                    text = item.displayHandle,
+                    text = realTitle,
                     color = Color.White,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (isSubscribed) Color(0xFF2E2E2E) else Color.White)
-                        .clickable { isSubscribed = !isSubscribed }
-                        .padding(horizontal = 13.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = if (isSubscribed) "Subscribed" else "Subscribe",
-                        color = if (isSubscribed) Color.White else Color.Black,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = item.title,
-                color = Color.White,
-                fontSize = 14.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        // Thin white playback line right above bottom bar
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(Color.White.copy(alpha = 0.25f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.32f)
-                    .height(2.dp)
-                    .background(Color.White)
-            )
         }
     }
 }
