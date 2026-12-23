@@ -1,5 +1,6 @@
 package com.mytube.app.data.innertube
 
+import com.mytube.app.data.auth.AuthSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -12,9 +13,16 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+data class AccountProfile(
+    val name: String,
+    val handle: String,
+    val avatarUrl: String
+)
+
 object InnerTubeClient {
 
-    private const val BASE_URL = "https://www.youtube.com/youtubei/v1"
+    private const val ORIGIN = "https://www.youtube.com"
+    private const val BASE_URL = "$ORIGIN/youtubei/v1"
     private const val CLIENT_NAME = "WEB"
     private const val CLIENT_VERSION = "2.20261118.01.00"
     private const val USER_AGENT =
@@ -22,35 +30,73 @@ object InnerTubeClient {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
+    @Volatile
+    private var authSession: AuthSession = AuthSession()
+
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
+    fun setAuthSession(session: AuthSession) {
+        authSession = session
+    }
+
     private fun buildContext(): JSONObject {
         val rawCountry = Locale.getDefault().country.uppercase(Locale.US)
         val country = if (rawCountry.length == 2) rawCountry else "US"
-        return JSONObject().put(
-            "client",
-            JSONObject()
-                .put("clientName", CLIENT_NAME)
-                .put("clientVersion", CLIENT_VERSION)
-                .put("hl", "en")
-                .put("gl", country)
-        )
+        val session = authSession
+
+        val clientObj = JSONObject()
+            .put("clientName", CLIENT_NAME)
+            .put("clientVersion", CLIENT_VERSION)
+            .put("hl", "en")
+            .put("gl", country)
+
+        if (session.visitorData.isNotBlank()) {
+            clientObj.put("visitorData", session.visitorData)
+        }
+
+        val userObj = JSONObject().put("lockedSafetyMode", false)
+        if (session.pageId.isNotBlank()) {
+            userObj.put("onBehalfOfUser", session.pageId)
+        }
+
+        return JSONObject()
+            .put("client", clientObj)
+            .put("user", userObj)
     }
 
     suspend fun getHomeFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
-        // 1. සාමාන්‍ය Home feed එක try කිරීම
         val homeVideos = runCatching { browse("FEwhat_to_watch") }.getOrDefault(emptyList())
         if (homeVideos.isNotEmpty()) return@withContext homeVideos
 
-        // 2. Logged-out නිසා Home හිස් නම් YouTube Music/Popular feed හෝ Search හරහා load කිරීම
+        // Account එකේ Watch History off කරලා නම් Subscriptions feed එක පෙන්වීම
+        if (authSession.isLoggedIn) {
+            val subVideos = runCatching { browse("FEsubscriptions") }.getOrDefault(emptyList())
+            if (subVideos.isNotEmpty()) return@withContext subVideos
+        }
+
         val searchFallback = search("trending videos")
         if (searchFallback.isNotEmpty()) return@withContext searchFallback
 
         search("music")
+    }
+
+    suspend fun getSubscriptionsFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
+        browse("FEsubscriptions")
+    }
+
+    suspend fun getHistoryFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
+        browse("FEhistory")
+    }
+
+    suspend fun getAccountProfile(): AccountProfile? = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext null
+        val payload = JSONObject().put("context", buildContext())
+        val root = postJson("$BASE_URL/account/account_menu?prettyPrint=false", payload)
+        findAccountProfile(root)
     }
 
     suspend fun browse(browseId: String): List<VideoItem> = withContext(Dispatchers.IO) {
@@ -70,14 +116,34 @@ object InnerTubeClient {
     }
 
     private fun postJson(url: String, payload: JSONObject): JSONObject {
-        val request = Request.Builder()
+        val session = authSession
+        val builder = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .header("Content-Type", "application/json")
-            .header("Origin", "https://www.youtube.com")
-            .header("Referer", "https://www.youtube.com/")
+            .header("Origin", ORIGIN)
+            .header("X-Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/")
             .header("X-YouTube-Client-Name", "1")
             .header("X-YouTube-Client-Version", CLIENT_VERSION)
+
+        if (session.visitorData.isNotBlank()) {
+            builder.header("X-Goog-Visitor-Id", session.visitorData)
+        }
+
+        if (session.isLoggedIn) {
+            builder.header("Cookie", session.cookies)
+            session.buildAuthorizationHeader(ORIGIN)?.let { authHeader ->
+                builder.header("Authorization", authHeader)
+            }
+            builder.header("X-Goog-AuthUser", session.authUser.ifBlank { "0" })
+            builder.header("X-Youtube-Bootstrap-Logged-In", "true")
+            if (session.pageId.isNotBlank()) {
+                builder.header("X-Goog-PageId", session.pageId)
+            }
+        }
+
+        val request = builder
             .post(payload.toString().toRequestBody(jsonMediaType))
             .build()
 
@@ -93,6 +159,40 @@ object InnerTubeClient {
             if (body.isBlank()) throw IOException("Empty response")
             return JSONObject(body)
         }
+    }
+
+    private fun findAccountProfile(node: Any?): AccountProfile? {
+        when (node) {
+            is JSONObject -> {
+                val header = node.optJSONObject("activeAccountHeaderRenderer")
+                if (header != null) {
+                    val name = readText(header.optJSONObject("accountName"))
+                    val handle = readText(header.optJSONObject("channelHandle"))
+                        .ifBlank { readText(header.optJSONObject("email")) }
+                    val thumbs = header.optJSONObject("accountPhoto")?.optJSONArray("thumbnails")
+                    val avatarUrl = if (thumbs != null && thumbs.length() > 0) {
+                        thumbs.optJSONObject(thumbs.length() - 1)?.optString("url").orEmpty()
+                    } else {
+                        ""
+                    }
+                    if (name.isNotBlank() || handle.isNotBlank()) {
+                        return AccountProfile(name = name, handle = handle, avatarUrl = avatarUrl)
+                    }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = findAccountProfile(node.opt(keys.next()))
+                    if (found != null) return found
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val found = findAccountProfile(node.opt(i))
+                    if (found != null) return found
+                }
+            }
+        }
+        return null
     }
 
     private fun extractVideos(root: JSONObject): List<VideoItem> {
@@ -170,6 +270,11 @@ object InnerTubeClient {
     }
 
     private fun parseLockupViewModel(obj: JSONObject): VideoItem? {
+        val contentType = obj.optString("contentType")
+        if (contentType.isNotEmpty() && contentType != "LOCKUP_CONTENT_TYPE_VIDEO") {
+            return null
+        }
+
         val videoId = obj.optString("contentId")
         if (videoId.length != 11) return null
 
