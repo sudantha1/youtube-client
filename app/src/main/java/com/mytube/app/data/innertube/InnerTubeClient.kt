@@ -16,7 +16,7 @@ object InnerTubeClient {
 
     private const val BASE_URL = "https://www.youtube.com/youtubei/v1"
     private const val CLIENT_NAME = "WEB"
-    private const val CLIENT_VERSION = "2.20261201.00.00"
+    private const val CLIENT_VERSION = "2.20261118.01.00"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -29,7 +29,8 @@ object InnerTubeClient {
         .build()
 
     private fun buildContext(): JSONObject {
-        val country = Locale.getDefault().country.ifEmpty { "US" }
+        val rawCountry = Locale.getDefault().country.uppercase(Locale.US)
+        val country = if (rawCountry.length == 2) rawCountry else "US"
         return JSONObject().put(
             "client",
             JSONObject()
@@ -41,14 +42,15 @@ object InnerTubeClient {
     }
 
     suspend fun getHomeFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
-        val homeVideos = browse("FEwhat_to_watch")
+        // 1. සාමාන්‍ය Home feed එක try කිරීම
+        val homeVideos = runCatching { browse("FEwhat_to_watch") }.getOrDefault(emptyList())
         if (homeVideos.isNotEmpty()) return@withContext homeVideos
 
-        // Logged-out අවස්ථාවල Home feed හිස් නම් Explore හෝ Popular videos ගැනීම
-        val exploreVideos = browse("FEexplore")
-        if (exploreVideos.isNotEmpty()) return@withContext exploreVideos
+        // 2. Logged-out නිසා Home හිස් නම් YouTube Music/Popular feed හෝ Search හරහා load කිරීම
+        val searchFallback = search("trending videos")
+        if (searchFallback.isNotEmpty()) return@withContext searchFallback
 
-        search("music trending 2026")
+        search("music")
     }
 
     suspend fun browse(browseId: String): List<VideoItem> = withContext(Dispatchers.IO) {
@@ -80,10 +82,15 @@ object InnerTubeClient {
             .build()
 
         httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException("InnerTube HTTP ${response.code}")
+                val apiMsg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("")
+                val detail = if (apiMsg.isNotBlank()) " ($apiMsg)" else ""
+                throw IOException("InnerTube HTTP ${response.code}$detail")
             }
-            val body = response.body?.string() ?: throw IOException("Empty response")
+            if (body.isBlank()) throw IOException("Empty response")
             return JSONObject(body)
         }
     }
