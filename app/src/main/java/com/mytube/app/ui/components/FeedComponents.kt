@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,8 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,13 +147,8 @@ fun BellWithBadge(
 
 @Composable
 fun MainTopBar(
-    isSearchOpen: Boolean,
-    searchText: String,
     unseenNotificationCount: Int,
-    onSearchTextChange: (String) -> Unit,
-    onSubmitSearch: () -> Unit,
     onOpenSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
     onBellClick: () -> Unit
 ) {
     Row(
@@ -170,52 +160,17 @@ fun MainTopBar(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isSearchOpen) {
-            IconButton(onClick = onCloseSearch) {
-                Icon(AppIcons.ArrowBack, contentDescription = "Back", tint = Color.White)
-            }
-            TextField(
-                value = searchText,
-                onValueChange = onSearchTextChange,
-                placeholder = { Text("Search YouTube...", color = TextMuted) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF1F1F1F),
-                    unfocusedContainerColor = Color(0xFF1F1F1F),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    cursorColor = Color.White
-                ),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
+        YouTubeBrandLogo(label = "MyTube")
+        Spacer(modifier = Modifier.weight(1f))
+        BellWithBadge(unseenCount = unseenNotificationCount, onClick = onBellClick)
+        Spacer(modifier = Modifier.width(4.dp))
+        IconButton(onClick = onOpenSearch) {
+            Icon(
+                imageVector = AppIcons.Search,
+                contentDescription = "Search",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
             )
-            if (searchText.isNotEmpty()) {
-                IconButton(onClick = { onSearchTextChange("") }) {
-                    Icon(AppIcons.Close, contentDescription = "Clear", tint = Color.White)
-                }
-            }
-            IconButton(onClick = onSubmitSearch) {
-                Icon(AppIcons.Search, contentDescription = "Search", tint = Color.White)
-            }
-        } else {
-            YouTubeBrandLogo(label = "MyTube")
-            Spacer(modifier = Modifier.weight(1f))
-            BellWithBadge(unseenCount = unseenNotificationCount, onClick = onBellClick)
-            Spacer(modifier = Modifier.width(4.dp))
-            IconButton(onClick = onOpenSearch) {
-                Icon(
-                    imageVector = AppIcons.Search,
-                    contentDescription = "Search",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
         }
     }
 }
@@ -319,20 +274,20 @@ fun ModernBottomNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(BgDark)
+            .navigationBarsPadding()
     ) {
         HorizontalDivider(color = Color(0xFF1F1F1F), thickness = 0.5.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
-                .navigationBarsPadding(),
+                .height(52.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(50.dp)
                     .clickable { onSelectTab(BottomTab.HOME) },
                 contentAlignment = Alignment.Center
             ) {
@@ -346,7 +301,7 @@ fun ModernBottomNavBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(50.dp)
                     .clickable { onSelectTab(BottomTab.SHORTS) },
                 contentAlignment = Alignment.Center
             ) {
@@ -360,7 +315,7 @@ fun ModernBottomNavBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(50.dp)
                     .clickable(onClick = onCreateClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -374,7 +329,7 @@ fun ModernBottomNavBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .height(50.dp)
                     .clickable { onSelectTab(BottomTab.YOU) },
                 contentAlignment = Alignment.Center
             ) {
