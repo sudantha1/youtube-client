@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +51,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +89,29 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var searchText by rememberSaveable { mutableStateOf("") }
     var showLoginScreen by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
+
+    // Refresh / Chip change / Tab change වුණාම උඩට scroll කිරීම
+    LaunchedEffect(uiState.scrollToTopTrigger) {
+        if (uiState.scrollToTopTrigger > 0) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    // Unlimited Scroll: අන්තිම වීඩියෝ 4ට කලින්ම ඊළඟ page එක load කිරීම
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val total = info.totalItemsCount
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && lastVisible >= total - 4
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore, uiState.hasMore, uiState.isLoadingMore, uiState.isLoading) {
+        if (shouldLoadMore && uiState.hasMore && !uiState.isLoadingMore && !uiState.isLoading) {
+            viewModel.loadMore()
+        }
+    }
 
     if (showLoginScreen) {
         LoginScreen(
@@ -300,80 +329,137 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             uiState.activeQuery == null &&
             (uiState.activeTab == FeedTab.SUBSCRIPTIONS || uiState.activeTab == FeedTab.HISTORY)
 
-        Box(
+        val showChips = uiState.activeTab == FeedTab.HOME &&
+            uiState.activeQuery == null &&
+            uiState.chips.isNotEmpty()
+
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
-            when {
-                needsSignIn -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Sign in to view your ${uiState.activeTab.label}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = { showLoginScreen = true }) {
-                            Text("Sign in to YouTube")
-                        }
-                    }
-                }
-                uiState.isLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                uiState.error != null -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = uiState.error ?: "Error",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = { viewModel.refresh() }) {
-                            Text("Retry")
-                        }
-                    }
-                }
-                uiState.videos.isEmpty() -> {
-                    Text(
-                        text = "No videos found",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(
-                            top = 8.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 16.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(
-                            items = uiState.videos,
-                            key = { it.videoId },
-                            contentType = { "video_card" }
-                        ) { video ->
-                            VideoCard(
-                                video = video,
-                                onClick = {
-                                    Toast.makeText(
-                                        context,
-                                        "Selected: ${video.videoId}",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
+            if (showChips) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(
+                        items = uiState.chips,
+                        key = { it.title }
+                    ) { chip ->
+                        val isSelected = uiState.selectedChipTitle == chip.title
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { viewModel.selectChip(chip) },
+                            label = {
+                                Text(
+                                    text = chip.title,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color.White,
+                                selectedLabelColor = Color.Black
                             )
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    needsSignIn -> {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Sign in to view your ${uiState.activeTab.label}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(onClick = { showLoginScreen = true }) {
+                                Text("Sign in to YouTube")
+                            }
+                        }
+                    }
+                    uiState.isLoading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                    uiState.error != null -> {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = uiState.error ?: "Error",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(onClick = { viewModel.refresh() }) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+                    uiState.videos.isEmpty() -> {
+                        Text(
+                            text = "No videos found",
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    else -> {
+                        PullToRefreshBox(
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = { viewModel.refresh() },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(
+                                    top = 8.dp,
+                                    bottom = innerPadding.calculateBottomPadding() + 16.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(
+                                    items = uiState.videos,
+                                    key = { it.videoId },
+                                    contentType = { "video_card" }
+                                ) { video ->
+                                    VideoCard(
+                                        video = video,
+                                        onClick = {
+                                            Toast.makeText(
+                                                context,
+                                                "Selected: ${video.videoId}",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    )
+                                }
+
+                                if (uiState.isLoadingMore) {
+                                    item(key = "loading_more", contentType = "loader") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 16.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(28.dp),
+                                                strokeWidth = 2.5.dp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
