@@ -54,8 +54,13 @@ data class FeedUiState(
     val topPill: TopPill = TopPill.HOME,
     val youFilter: YouFilter = YouFilter.PLAYLISTS,
     val homeEntries: List<HomeFeedEntry> = emptyList(),
-    val videos: List<VideoItem> = emptyList(),
+    val homeVideos: List<VideoItem> = emptyList(),
+    val subsVideos: List<VideoItem> = emptyList(),
+    val liveVideos: List<VideoItem> = emptyList(),
+    val musicVideos: List<VideoItem> = emptyList(),
+    val detailVideos: List<VideoItem> = emptyList(),
     val shorts: List<VideoItem> = emptyList(),
+    val shortsRefreshTrigger: Int = 0,
     val shortDetails: Map<String, ShortDetails> = emptyMap(),
     val posts: List<CommunityPost> = emptyList(),
     val channels: List<SubscribedChannel> = emptyList(),
@@ -107,12 +112,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var continuationToken: String? = null
     private var searchContinuationToken: String? = null
-    private var shortsBrowseContinuation: String? = null
     private var shortsSequenceContinuation: String? = null
     private var activeChip: FeedChip? = null
 
     private val seenHomeVideoIds = LinkedHashSet<String>()
     private val seenHomeShortIds = LinkedHashSet<String>()
+    private val seenShortsTabIds = LinkedHashSet<String>()
     private val loadingShortDetailIds = HashSet<String>()
 
     init {
@@ -205,6 +210,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             seenHomeVideoIds.clear()
             seenHomeShortIds.clear()
+            seenShortsTabIds.clear()
             loadingShortDetailIds.clear()
             activeChip = null
             InnerTubeClient.setAuthSession(rawSession)
@@ -238,11 +244,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val recent = _uiState.value.recentSearches
             seenHomeVideoIds.clear()
             seenHomeShortIds.clear()
+            seenShortsTabIds.clear()
             loadingShortDetailIds.clear()
             activeChip = null
             continuationToken = null
             searchContinuationToken = null
-            shortsBrowseContinuation = null
             shortsSequenceContinuation = null
             InnerTubeClient.setAuthSession(empty)
             _uiState.update { FeedUiState(authSession = empty, recentSearches = recent) }
@@ -266,6 +272,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectBottomTab(tab: BottomTab) {
+        val wasAlreadyOnShorts = _uiState.value.bottomTab == BottomTab.SHORTS && tab == BottomTab.SHORTS
         _uiState.update {
             it.copy(
                 bottomTab = tab,
@@ -282,8 +289,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             BottomTab.SHORTS -> {
-                if (_uiState.value.shorts.isEmpty()) {
-                    loadShorts()
+                if (wasAlreadyOnShorts || _uiState.value.shorts.isEmpty()) {
+                    loadShorts(forceRefresh = wasAlreadyOnShorts)
                 }
             }
             BottomTab.YOU -> loadYouFilter(_uiState.value.youFilter)
@@ -291,7 +298,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectYouFilter(filter: YouFilter) {
-        _uiState.update { it.copy(youFilter = filter, selectedPlaylist = null) }
+        _uiState.update { it.copy(youFilter = filter, selectedPlaylist = null, detailVideos = emptyList()) }
         loadYouFilter(filter)
     }
 
@@ -322,7 +329,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             continuationToken = page.continuationToken
                             _uiState.update {
                                 it.copy(
-                                    videos = page.videos,
+                                    detailVideos = page.videos,
                                     isLoading = false,
                                     hasMore = !page.continuationToken.isNullOrBlank(),
                                     scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -339,7 +346,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             continuationToken = page.continuationToken
                             _uiState.update {
                                 it.copy(
-                                    videos = page.videos,
+                                    detailVideos = page.videos,
                                     isLoading = false,
                                     hasMore = !page.continuationToken.isNullOrBlank(),
                                     scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -356,7 +363,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             continuationToken = page.continuationToken
                             _uiState.update {
                                 it.copy(
-                                    videos = page.videos,
+                                    detailVideos = page.videos,
                                     isLoading = false,
                                     hasMore = !page.continuationToken.isNullOrBlank(),
                                     scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -386,7 +393,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         loadShortDetails(item)
         if (_uiState.value.shorts.size < 4) {
-            loadShorts()
+            loadShorts(forceRefresh = false)
         }
     }
 
@@ -413,17 +420,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTopPill(pill: TopPill) {
+        val samePill = _uiState.value.topPill == pill && _uiState.value.bottomTab == BottomTab.HOME
         _uiState.update {
             it.copy(
                 bottomTab = BottomTab.HOME,
                 topPill = pill,
                 showAllSubscriptions = false,
                 selectedPlaylist = null,
-                selectedChannel = null
+                selectedChannel = null,
+                error = null
             )
         }
         when (pill) {
-            TopPill.HOME -> loadHome(forceFresh = false, isPullRefresh = false)
+            TopPill.HOME -> {
+                if (samePill || _uiState.value.homeEntries.isEmpty()) {
+                    loadHome(forceFresh = samePill, isPullRefresh = false)
+                }
+            }
             TopPill.POSTS -> loadPosts()
             TopPill.SUBS -> loadSubscriptions()
             TopPill.LIVE -> loadLive()
@@ -482,6 +495,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     selectedChannel = channel,
                     showAllSubscriptions = false,
+                    detailVideos = emptyList(),
                     isLoading = true,
                     error = null
                 )
@@ -491,7 +505,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     continuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
+                            detailVideos = page.videos,
                             isLoading = false,
                             hasMore = !page.continuationToken.isNullOrBlank(),
                             scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -522,6 +536,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     selectedPlaylist = playlist,
+                    detailVideos = emptyList(),
                     isLoading = true,
                     error = null
                 )
@@ -531,7 +546,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     continuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
+                            detailVideos = page.videos,
                             isLoading = false,
                             hasMore = !page.continuationToken.isNullOrBlank(),
                             scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -559,7 +574,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         fetchJob = viewModelScope.launch {
             if (forceFresh) {
-                rememberSeen(_uiState.value.videos, seenHomeVideoIds)
+                rememberSeen(_uiState.value.homeVideos, seenHomeVideoIds)
                 rememberSeen(_uiState.value.shorts, seenHomeShortIds)
             }
             _uiState.update {
@@ -587,11 +602,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         ?: updatedChips.firstOrNull { it.isSelected }?.title
                         ?: updatedChips.firstOrNull()?.title
 
-                    val mergedShorts = (page.shorts + current.shorts).distinctBy { it.videoId }
-
                     current.copy(
-                        videos = page.videos,
-                        shorts = mergedShorts,
+                        homeVideos = page.videos,
                         homeEntries = mixed,
                         chips = updatedChips,
                         selectedChipTitle = selectedTitle,
@@ -688,19 +700,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return entries
     }
 
-    fun loadShorts() {
+    fun loadShorts(forceRefresh: Boolean = false) {
         shortsJob?.cancel()
         shortsJob = viewModelScope.launch {
-            _uiState.update { it.copy(isShortsLoading = true, shortsError = null) }
-            runCatching { InnerTubeClient.getShortsPage() }
-                .onSuccess { page ->
-                    shortsBrowseContinuation = page.continuationToken
+            if (forceRefresh) {
+                rememberSeen(_uiState.value.shorts, seenShortsTabIds)
+                shortsSequenceContinuation = null
+            }
+            _uiState.update {
+                it.copy(
+                    isShortsLoading = true,
+                    shortsError = null,
+                    initialShortId = if (forceRefresh) null else it.initialShortId
+                )
+            }
+            runCatching { InnerTubeClient.getFreshShortsFeed(seenShortsTabIds) }
+                .onSuccess { (freshList, nextSeq) ->
+                    shortsSequenceContinuation = nextSeq
+                    rememberSeen(freshList, seenShortsTabIds)
                     _uiState.update { current ->
-                        val merged = (current.shorts + page.shorts).distinctBy { it.videoId }
+                        val updated = if (forceRefresh || current.shorts.isEmpty()) {
+                            freshList
+                        } else {
+                            (current.shorts + freshList).distinctBy { it.videoId }
+                        }
                         current.copy(
-                            shorts = merged,
+                            shorts = updated,
                             isShortsLoading = false,
-                            shortsError = null
+                            shortsError = null,
+                            shortsRefreshTrigger = if (forceRefresh) current.shortsRefreshTrigger + 1 else current.shortsRefreshTrigger
                         )
                     }
                     _uiState.value.shorts.firstOrNull()?.let { loadShortDetails(it) }
@@ -719,30 +747,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadMoreShorts() {
         if (shortsJob?.isActive == true) return
         val seqToken = shortsSequenceContinuation
-        val browseToken = shortsBrowseContinuation
-        if (seqToken.isNullOrBlank() && browseToken.isNullOrBlank()) return
-
         shortsJob = viewModelScope.launch {
             if (!seqToken.isNullOrBlank()) {
                 val res = runCatching { InnerTubeClient.getShortsSequence(seqToken) }.getOrNull()
                 if (res != null && res.first.isNotEmpty()) {
                     shortsSequenceContinuation = res.second
+                    rememberSeen(res.first, seenShortsTabIds)
                     _uiState.update { current ->
                         current.copy(shorts = (current.shorts + res.first).distinctBy { it.videoId })
                     }
                     return@launch
                 }
             }
-            if (!browseToken.isNullOrBlank()) {
-                runCatching { InnerTubeClient.continueBrowse(browseToken) }
-                    .onSuccess { page ->
-                        shortsBrowseContinuation = page.continuationToken
-                        if (page.shorts.isNotEmpty()) {
-                            _uiState.update { current ->
-                                current.copy(shorts = (current.shorts + page.shorts).distinctBy { it.videoId })
-                            }
-                        }
-                    }
+            val (extra, nextSeq) = runCatching {
+                InnerTubeClient.getFreshShortsFeed(seenShortsTabIds)
+            }.getOrDefault(emptyList<VideoItem>() to null)
+            if (extra.isNotEmpty()) {
+                shortsSequenceContinuation = nextSeq
+                rememberSeen(extra, seenShortsTabIds)
+                _uiState.update { current ->
+                    current.copy(shorts = (current.shorts + extra).distinctBy { it.videoId })
+                }
             }
         }
     }
@@ -753,7 +778,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         continuationToken = null
 
         fetchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, isRefreshing = false, error = null) }
             val knownChannels = _uiState.value.channels.ifEmpty {
                 runCatching { InnerTubeClient.getGuideData().channels }.getOrDefault(emptyList())
             }
@@ -791,13 +816,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         continuationToken = null
 
         fetchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, isRefreshing = false, error = null) }
             runCatching { InnerTubeClient.getSubscriptionsPage() }
                 .onSuccess { page ->
                     continuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
+                            subsVideos = page.videos,
                             posts = page.posts.ifEmpty { it.posts },
                             channels = page.channels.ifEmpty { it.channels },
                             isLoading = false,
@@ -823,7 +848,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         continuationToken = null
 
         fetchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, isRefreshing = false, error = null) }
             val knownChannels = _uiState.value.channels.ifEmpty {
                 runCatching { InnerTubeClient.getGuideData().channels }.getOrDefault(emptyList())
             }
@@ -832,7 +857,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     continuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
+                            liveVideos = page.videos,
                             liveChannels = page.channels,
                             channels = knownChannels.ifEmpty { it.channels },
                             isLoading = false,
@@ -858,13 +883,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         continuationToken = null
 
         fetchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, isRefreshing = false, error = null) }
             runCatching { InnerTubeClient.getMusicPage(_uiState.value.chips) }
                 .onSuccess { page ->
                     continuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
+                            musicVideos = page.videos,
                             isLoading = false,
                             hasMore = !page.continuationToken.isNullOrBlank(),
                             scrollToTopTrigger = it.scrollToTopTrigger + 1
@@ -971,7 +996,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when {
             s.selectedChannel != null -> openChannel(s.selectedChannel)
             s.selectedPlaylist != null -> openPlaylist(s.selectedPlaylist)
-            s.bottomTab == BottomTab.SHORTS -> loadShorts()
+            s.bottomTab == BottomTab.SHORTS -> loadShorts(forceRefresh = true)
             s.bottomTab == BottomTab.YOU -> loadYouFilter(s.youFilter)
             else -> when (s.topPill) {
                 TopPill.HOME, TopPill.MORE ->
@@ -993,15 +1018,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadMoreJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true) }
 
-            val existingVIds = HashSet<String>(state.videos.size + 32).apply {
-                state.videos.forEach { add(it.videoId) }
+            val activeVideoList = when {
+                state.selectedChannel != null || state.selectedPlaylist != null || state.bottomTab == BottomTab.YOU ->
+                    state.detailVideos
+                state.topPill == TopPill.SUBS -> state.subsVideos
+                state.topPill == TopPill.LIVE -> state.liveVideos
+                state.topPill == TopPill.MUSIC -> state.musicVideos
+                else -> state.homeVideos
             }
-            val existingSIds = HashSet<String>(state.shorts.size + 24).apply {
-                state.shorts.forEach { add(it.videoId) }
-            }
-            val existingPIds = HashSet<String>(state.posts.size + 16).apply {
-                state.posts.forEach { add(it.postId) }
-            }
+
+            val existingVIds = activeVideoList.mapTo(HashSet()) { it.videoId }
+            val existingSIds = state.shorts.mapTo(HashSet()) { it.videoId }
+            val existingPIds = state.posts.mapTo(HashSet()) { it.postId }
 
             val addedVideos = ArrayList<VideoItem>()
             val addedShorts = ArrayList<VideoItem>()
@@ -1022,24 +1050,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             res.onSuccess {
                 continuationToken = nextToken
-                rememberSeen(addedVideos, seenHomeVideoIds)
-                rememberSeen(addedShorts, seenHomeShortIds)
                 _uiState.update { current ->
-                    val newVideos = current.videos + addedVideos
-                    val newShorts = current.shorts + addedShorts
-                    val newPosts = current.posts + addedPosts
-                    current.copy(
-                        videos = newVideos,
-                        shorts = newShorts,
-                        posts = newPosts,
-                        homeEntries = if (current.topPill == TopPill.HOME || current.topPill == TopPill.MORE) {
-                            buildMixedHomeEntries(newVideos, newShorts)
-                        } else {
-                            current.homeEntries
-                        },
-                        isLoadingMore = false,
-                        hasMore = !nextToken.isNullOrBlank()
-                    )
+                    when {
+                        current.selectedChannel != null || current.selectedPlaylist != null || current.bottomTab == BottomTab.YOU -> {
+                            current.copy(
+                                detailVideos = current.detailVideos + addedVideos,
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                        current.topPill == TopPill.SUBS -> {
+                            current.copy(
+                                subsVideos = current.subsVideos + addedVideos,
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                        current.topPill == TopPill.LIVE -> {
+                            current.copy(
+                                liveVideos = current.liveVideos + addedVideos.map { it.copy(isLive = true) },
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                        current.topPill == TopPill.MUSIC -> {
+                            current.copy(
+                                musicVideos = current.musicVideos + addedVideos,
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                        current.topPill == TopPill.POSTS -> {
+                            current.copy(
+                                posts = current.posts + addedPosts,
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                        else -> {
+                            rememberSeen(addedVideos, seenHomeVideoIds)
+                            rememberSeen(addedShorts, seenHomeShortIds)
+                            val newHomeVideos = current.homeVideos + addedVideos
+                            val newShorts = (current.shorts + addedShorts).distinctBy { it.videoId }
+                            current.copy(
+                                homeVideos = newHomeVideos,
+                                shorts = newShorts,
+                                homeEntries = buildMixedHomeEntries(newHomeVideos, newShorts),
+                                isLoadingMore = false,
+                                hasMore = !nextToken.isNullOrBlank()
+                            )
+                        }
+                    }
                 }
             }.onFailure {
                 _uiState.update { it.copy(isLoadingMore = false) }
