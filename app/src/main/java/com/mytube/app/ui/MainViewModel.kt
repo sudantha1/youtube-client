@@ -1,6 +1,7 @@
 package com.mytube.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.compose.runtime.Immutable
@@ -21,6 +22,7 @@ import com.mytube.app.data.innertube.SubscribedChannel
 import com.mytube.app.data.innertube.VideoItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,6 +74,11 @@ data class FeedUiState(
     val selectedChannel: SubscribedChannel? = null,
     val initialShortId: String? = null,
     val activeQuery: String? = null,
+    val searchResults: List<VideoItem> = emptyList(),
+    val searchSuggestions: List<String> = emptyList(),
+    val recentSearches: List<String> = emptyList(),
+    val isSearchLoading: Boolean = false,
+    val searchError: String? = null,
     val isLoading: Boolean = true,
     val isShortsLoading: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -86,17 +93,22 @@ data class FeedUiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val authStore = AuthStore(application)
+    private val searchPrefs = application.applicationContext
+        .getSharedPreferences("mytube_search_prefs", Context.MODE_PRIVATE)
+
     private val _uiState = MutableStateFlow(FeedUiState())
     val uiState: StateFlow<FeedUiState> = _uiState.asStateFlow()
 
     private var fetchJob: Job? = null
     private var loadMoreJob: Job? = null
     private var shortsJob: Job? = null
+    private var searchJob: Job? = null
+    private var suggestionJob: Job? = null
 
     private var continuationToken: String? = null
+    private var searchContinuationToken: String? = null
     private var shortsBrowseContinuation: String? = null
     private var shortsSequenceContinuation: String? = null
-    private var isSearchContinuation: Boolean = false
     private var activeChip: FeedChip? = null
 
     private val seenHomeVideoIds = LinkedHashSet<String>()
@@ -106,13 +118,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { authStore.load() }
+            val recent = withContext(Dispatchers.IO) { loadRecentSearches() }
             InnerTubeClient.setAuthSession(saved)
-            _uiState.update { it.copy(authSession = saved) }
+            _uiState.update { it.copy(authSession = saved, recentSearches = recent) }
             loadHome(forceFresh = false, isPullRefresh = false)
 
             if (saved.isLoggedIn) {
                 syncAccountExtras(saved)
             }
+        }
+    }
+
+    private fun loadRecentSearches(): List<String> {
+        val raw = searchPrefs.getString("recent_list", "").orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return raw.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.take(15)
+    }
+
+    private fun saveRecentSearches(list: List<String>) {
+        searchPrefs.edit().putString("recent_list", list.take(15).joinToString("\n")).apply()
+    }
+
+    private fun addRecentSearch(query: String) {
+        val updated = (listOf(query) + _uiState.value.recentSearches.filterNot {
+            it.equals(query, ignoreCase = true)
+        }).take(15)
+        _uiState.update { it.copy(recentSearches = updated) }
+        viewModelScope.launch(Dispatchers.IO) { saveRecentSearches(updated) }
+    }
+
+    fun removeRecentSearch(query: String) {
+        val updated = _uiState.value.recentSearches.filterNot { it == query }
+        _uiState.update { it.copy(recentSearches = updated) }
+        viewModelScope.launch(Dispatchers.IO) { saveRecentSearches(updated) }
+    }
+
+    fun fetchSearchSuggestions(query: String) {
+        suggestionJob?.cancel()
+        val clean = query.trim()
+        if (clean.isEmpty()) {
+            _uiState.update { it.copy(searchSuggestions = emptyList()) }
+            return
+        }
+        suggestionJob = viewModelScope.launch {
+            delay(180)
+            val list = runCatching { InnerTubeClient.getSearchSuggestions(clean) }
+                .getOrDefault(emptyList())
+            _uiState.update { it.copy(searchSuggestions = list) }
         }
     }
 
@@ -183,15 +235,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { authStore.clear() }
             val empty = AuthSession()
+            val recent = _uiState.value.recentSearches
             seenHomeVideoIds.clear()
             seenHomeShortIds.clear()
             loadingShortDetailIds.clear()
             activeChip = null
             continuationToken = null
+            searchContinuationToken = null
             shortsBrowseContinuation = null
             shortsSequenceContinuation = null
             InnerTubeClient.setAuthSession(empty)
-            _uiState.update { FeedUiState(authSession = empty) }
+            _uiState.update { FeedUiState(authSession = empty, recentSearches = recent) }
             loadHome(forceFresh = false, isPullRefresh = false)
         }
     }
@@ -215,7 +269,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 bottomTab = tab,
-                activeQuery = null,
                 showAllSubscriptions = false,
                 selectedPlaylist = null,
                 selectedChannel = null,
@@ -250,7 +303,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -329,8 +381,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(
                 bottomTab = BottomTab.SHORTS,
                 shorts = updatedShorts,
-                initialShortId = item.videoId,
-                activeQuery = null
+                initialShortId = item.videoId
             )
         }
         loadShortDetails(item)
@@ -366,7 +417,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 bottomTab = BottomTab.HOME,
                 topPill = pill,
-                activeQuery = null,
                 showAllSubscriptions = false,
                 selectedPlaylist = null,
                 selectedChannel = null
@@ -392,7 +442,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 selectedChipTitle = chip.title,
-                activeQuery = null,
                 bottomTab = BottomTab.HOME
             )
         }
@@ -423,14 +472,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openChannel(channel: SubscribedChannel) {
-        if (!channel.channelId.startsWith("UC")) {
-            search(channel.name)
-            return
-        }
+        if (!channel.channelId.startsWith("UC")) return
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update {
@@ -472,7 +517,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update {
@@ -536,7 +580,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 basePage
             }.onSuccess { page ->
                 continuationToken = page.continuationToken
-                isSearchContinuation = false
                 val mixed = buildMixedHomeEntries(page.videos, page.shorts)
                 _uiState.update { current ->
                     val updatedChips = if (page.chips.isNotEmpty()) page.chips else current.chips
@@ -708,7 +751,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -747,7 +789,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -780,7 +821,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -816,7 +856,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fetchJob?.cancel()
         loadMoreJob?.cancel()
         continuationToken = null
-        isSearchContinuation = false
 
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -846,30 +885,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun search(query: String) {
         val clean = query.trim()
         if (clean.isEmpty()) return
-        fetchJob?.cancel()
-        loadMoreJob?.cancel()
-        continuationToken = null
-        isSearchContinuation = true
+        addRecentSearch(clean)
 
-        fetchJob = viewModelScope.launch {
+        searchJob?.cancel()
+        loadMoreJob?.cancel()
+        searchContinuationToken = null
+
+        searchJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    bottomTab = BottomTab.HOME,
                     activeQuery = clean,
-                    showAllSubscriptions = false,
-                    selectedPlaylist = null,
-                    selectedChannel = null,
-                    isLoading = true,
-                    error = null
+                    isSearchLoading = true,
+                    searchError = null,
+                    searchSuggestions = emptyList(),
+                    hasMore = false
                 )
             }
             runCatching { InnerTubeClient.searchPage(clean) }
                 .onSuccess { page ->
-                    continuationToken = page.continuationToken
+                    searchContinuationToken = page.continuationToken
                     _uiState.update {
                         it.copy(
-                            videos = page.videos,
-                            isLoading = false,
+                            searchResults = page.videos,
+                            isSearchLoading = false,
                             hasMore = !page.continuationToken.isNullOrBlank(),
                             scrollToTopTrigger = it.scrollToTopTrigger + 1
                         )
@@ -878,23 +916,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .onFailure { e ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            error = e.message ?: "Search failed"
+                            isSearchLoading = false,
+                            searchError = e.message ?: "Search failed"
                         )
                     }
                 }
         }
     }
 
+    fun loadMoreSearch() {
+        val state = _uiState.value
+        if (state.isSearchLoading || state.isLoadingMore) return
+        val token = searchContinuationToken ?: return
+
+        loadMoreJob?.cancel()
+        loadMoreJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            val existingIds = state.searchResults.mapTo(HashSet()) { it.videoId }
+            val res = runCatching { InnerTubeClient.continueSearch(token) }
+            res.onSuccess { page ->
+                searchContinuationToken = page.continuationToken
+                val extra = page.videos.filter { existingIds.add(it.videoId) }
+                _uiState.update { current ->
+                    current.copy(
+                        searchResults = current.searchResults + extra,
+                        isLoadingMore = false,
+                        hasMore = !page.continuationToken.isNullOrBlank()
+                    )
+                }
+            }.onFailure {
+                _uiState.update { it.copy(isLoadingMore = false) }
+            }
+        }
+    }
+
     fun clearSearch() {
-        _uiState.update { it.copy(activeQuery = null) }
-        refreshCurrentView()
+        searchJob?.cancel()
+        suggestionJob?.cancel()
+        searchContinuationToken = null
+        _uiState.update {
+            it.copy(
+                activeQuery = null,
+                searchResults = emptyList(),
+                searchSuggestions = emptyList(),
+                isSearchLoading = false,
+                searchError = null,
+                hasMore = !continuationToken.isNullOrBlank()
+            )
+        }
     }
 
     fun refreshCurrentView() {
         val s = _uiState.value
         when {
-            s.activeQuery != null -> search(s.activeQuery)
             s.selectedChannel != null -> openChannel(s.selectedChannel)
             s.selectedPlaylist != null -> openPlaylist(s.selectedPlaylist)
             s.bottomTab == BottomTab.SHORTS -> loadShorts()
@@ -937,11 +1011,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val res = runCatching {
                 while (addedVideos.isEmpty() && addedPosts.isEmpty() && !nextToken.isNullOrBlank() && hops < 3) {
-                    val page = if (isSearchContinuation) {
-                        InnerTubeClient.continueSearch(nextToken!!)
-                    } else {
-                        InnerTubeClient.continueBrowse(nextToken!!)
-                    }
+                    val page = InnerTubeClient.continueBrowse(nextToken!!)
                     page.videos.forEach { if (existingVIds.add(it.videoId)) addedVideos.add(it) }
                     page.shorts.forEach { if (existingSIds.add(it.videoId)) addedShorts.add(it) }
                     page.posts.forEach { if (existingPIds.add(it.postId)) addedPosts.add(it) }
