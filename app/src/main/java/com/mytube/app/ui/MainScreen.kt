@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,7 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mytube.app.data.innertube.CommunityPost
 import com.mytube.app.data.innertube.HomeFeedEntry
+import com.mytube.app.data.innertube.PlaylistItem
 import com.mytube.app.data.innertube.VideoItem
 import com.mytube.app.ui.components.AccentRed
 import com.mytube.app.ui.components.AllSubscriptionsScreen
@@ -66,6 +69,7 @@ import com.mytube.app.ui.components.EmptySignInState
 import com.mytube.app.ui.components.MainTopBar
 import com.mytube.app.ui.components.ModernBottomNavBar
 import com.mytube.app.ui.components.ModernVideoCard
+import com.mytube.app.ui.components.NotificationsSheet
 import com.mytube.app.ui.components.PillBg
 import com.mytube.app.ui.components.ShortsPairCard
 import com.mytube.app.ui.components.StackedPlaylistCard
@@ -86,7 +90,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var showLoginScreen by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
-    var selectedYouFilter by rememberSaveable { mutableStateOf("Recents") }
+    var showNotificationsSheet by rememberSaveable { mutableStateOf(false) }
 
     val toast: (String) -> Unit = { msg ->
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -129,10 +133,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             uiState.activeQuery != null ||
             uiState.showAllSubscriptions ||
             uiState.selectedPlaylist != null ||
+            uiState.selectedChannel != null ||
             uiState.bottomTab != BottomTab.HOME ||
             uiState.topPill != TopPill.HOME
     ) {
         when {
+            uiState.selectedChannel != null -> viewModel.closeChannel()
             uiState.showAllSubscriptions -> viewModel.closeAllSubscriptions()
             uiState.selectedPlaylist != null -> viewModel.closePlaylist()
             isSearchOpen || uiState.activeQuery != null -> {
@@ -145,6 +151,20 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    if (showNotificationsSheet) {
+        NotificationsSheet(
+            notifications = uiState.notifications,
+            isLoading = uiState.isNotificationsLoading,
+            isLoggedIn = uiState.authSession.isLoggedIn,
+            onDismiss = { showNotificationsSheet = false },
+            onSignInClick = { showLoginScreen = true },
+            onNotificationClick = { n ->
+                showNotificationsSheet = false
+                if (n.videoId.isNotBlank()) toast("Video: ${n.videoId}")
+            }
+        )
+    }
+
     if (showAccountDialog) {
         val session = uiState.authSession
         AlertDialog(
@@ -153,7 +173,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             title = {
                 Text(
                     text = if (session.isLoggedIn) {
-                        session.accountName.ifBlank { "Signed in to YouTube" }
+                        session.accountName.ifBlank { "YouTube Account" }
                     } else "Account",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
@@ -167,12 +187,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             Spacer(modifier = Modifier.height(6.dp))
                         }
                         Text(
-                            text = "Home, Shorts, Posts, Subscriptions & Playlists are synced.",
+                            text = "Connected directly to your YouTube account.",
                             color = Color(0xFFDCDCDC)
                         )
                     } else {
                         Text(
-                            text = "Sign in to load your YouTube subscriptions, playlists, and personalized algorithm feed.",
+                            text = "Sign in to load your real YouTube feed, subscriptions, playlists, and history.",
                             color = Color(0xFFDCDCDC)
                         )
                     }
@@ -228,9 +248,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     showCreateSheet = false
                     viewModel.refreshCurrentView()
                 }
-                SheetActionRow("Explore Shorts") {
+                SheetActionRow("Watch History") {
                     showCreateSheet = false
-                    viewModel.selectBottomTab(BottomTab.SHORTS)
+                    viewModel.selectBottomTab(BottomTab.YOU)
+                    viewModel.selectYouFilter(YouFilter.HISTORY)
                 }
                 SheetActionRow(
                     if (uiState.authSession.isLoggedIn) "Manage Account" else "Sign in to YouTube"
@@ -243,17 +264,63 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    val openNotifications: () -> Unit = {
+        showNotificationsSheet = true
+        viewModel.loadNotifications()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDark)
     ) {
-        // Main Content Area
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
+                uiState.selectedChannel != null -> {
+                    val ch = uiState.selectedChannel!!
+                    Column(modifier = Modifier.fillMaxSize().background(BgDark)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(54.dp)
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = viewModel::closeChannel) {
+                                Icon(AppIcons.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = ch.name,
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                if (ch.handle.isNotBlank()) {
+                                    Text(text = ch.handle, color = TextMuted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        VideoListFeed(
+                            videos = uiState.videos,
+                            isLoading = uiState.isLoading,
+                            isRefreshing = uiState.isRefreshing,
+                            isLoadingMore = uiState.isLoadingMore,
+                            error = uiState.error,
+                            listState = listState,
+                            isMusicStyle = false,
+                            onRefresh = viewModel::refreshCurrentView,
+                            onVideoClick = { toast("Video: ${it.videoId}") }
+                        )
+                    }
+                }
+
                 uiState.showAllSubscriptions -> {
                     AllSubscriptionsScreen(
                         channels = uiState.allChannels.ifEmpty { uiState.channels },
+                        isLoading = uiState.isLoadingAllChannels,
                         sortMode = uiState.sortMode,
                         onSortChange = viewModel::setSortMode,
                         onBack = viewModel::closeAllSubscriptions,
@@ -262,10 +329,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             viewModel.selectBottomTab(BottomTab.HOME)
                             isSearchOpen = true
                         },
-                        onChannelClick = { ch ->
-                            viewModel.closeAllSubscriptions()
-                            viewModel.search(ch.name)
-                        }
+                        onChannelClick = viewModel::openChannel
                     )
                 }
 
@@ -300,7 +364,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             listState = listState,
                             isMusicStyle = false,
                             onRefresh = viewModel::refreshCurrentView,
-                            onVideoClick = { toast("Selected: ${it.videoId}") }
+                            onVideoClick = { toast("Video: ${it.videoId}") }
                         )
                     }
                 }
@@ -308,10 +372,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 uiState.bottomTab == BottomTab.SHORTS -> {
                     ShortsScreen(
                         shorts = uiState.shorts,
+                        shortDetailsMap = uiState.shortDetails,
                         initialVideoId = uiState.initialShortId,
                         isLoading = uiState.isShortsLoading,
                         error = uiState.shortsError,
                         onRetry = viewModel::loadShorts,
+                        onShortVisible = viewModel::loadShortDetails,
                         onLoadMore = viewModel::loadMoreShorts,
                         onSearchClick = {
                             viewModel.selectBottomTab(BottomTab.HOME)
@@ -324,8 +390,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 uiState.bottomTab == BottomTab.YOU -> {
                     YouLibraryScreen(
                         uiState = uiState,
-                        selectedFilter = selectedYouFilter,
-                        onSelectFilter = { selectedYouFilter = it },
+                        listState = listState,
+                        onSelectFilter = viewModel::selectYouFilter,
                         onAccountClick = {
                             if (uiState.authSession.isLoggedIn) showAccountDialog = true
                             else showLoginScreen = true
@@ -334,8 +400,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             viewModel.selectBottomTab(BottomTab.HOME)
                             isSearchOpen = true
                         },
-                        onBellClick = { toast("Notifications") },
+                        onBellClick = openNotifications,
                         onPlaylistClick = viewModel::openPlaylist,
+                        onVideoClick = { toast("Video: ${it.videoId}") },
+                        onRefresh = viewModel::refreshCurrentView,
                         onSignInClick = { showLoginScreen = true }
                     )
                 }
@@ -345,6 +413,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         MainTopBar(
                             isSearchOpen = isSearchOpen,
                             searchText = searchText,
+                            unseenNotificationCount = uiState.unseenNotificationCount,
                             onSearchTextChange = { searchText = it },
                             onSubmitSearch = {
                                 keyboard?.hide()
@@ -356,7 +425,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                 searchText = ""
                                 if (uiState.activeQuery != null) viewModel.clearSearch()
                             },
-                            onBellClick = { toast("Notifications") }
+                            onBellClick = openNotifications
                         )
 
                         if (uiState.activeQuery == null) {
@@ -386,7 +455,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         listState = listState,
                                         isMusicStyle = false,
                                         onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Selected: ${it.videoId}") }
+                                        onVideoClick = { toast("Video: ${it.videoId}") }
                                     )
                                 }
 
@@ -399,7 +468,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         error = uiState.error,
                                         listState = listState,
                                         onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Selected: ${it.videoId}") },
+                                        onVideoClick = { toast("Video: ${it.videoId}") },
                                         onShortClick = viewModel::openShortInShortsTab
                                     )
                                 }
@@ -435,27 +504,16 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                                     isLiveStyle = false,
                                                     showAllButton = true,
                                                     onAllClick = viewModel::openAllSubscriptions,
-                                                    onChannelClick = { ch -> viewModel.search(ch.name) }
+                                                    onChannelClick = viewModel::openChannel
                                                 )
                                             },
                                             onRefresh = viewModel::refreshCurrentView,
-                                            onVideoClick = { toast("Selected: ${it.videoId}") }
+                                            onVideoClick = { toast("Video: ${it.videoId}") }
                                         )
                                     }
                                 }
 
                                 uiState.topPill == TopPill.LIVE -> {
-                                    val liveChannels = remember(uiState.videos) {
-                                        uiState.videos.distinctBy { it.channelName }.take(10).mapIndexed { idx, v ->
-                                            com.mytube.app.data.innertube.SubscribedChannel(
-                                                channelId = "live_$idx",
-                                                name = v.channelName.ifBlank { "Live" },
-                                                handle = v.displayHandle,
-                                                avatarUrl = v.channelAvatarUrl,
-                                                isLive = true
-                                            )
-                                        }
-                                    }
                                     VideoListFeed(
                                         videos = uiState.videos,
                                         isLoading = uiState.isLoading,
@@ -466,10 +524,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         isMusicStyle = false,
                                         headerContent = {
                                             ChannelAvatarStrip(
-                                                channels = liveChannels,
+                                                channels = uiState.liveChannels,
                                                 isLiveStyle = true,
                                                 showAllButton = false,
-                                                onChannelClick = { ch -> viewModel.search(ch.name) }
+                                                onChannelClick = viewModel::openChannel
                                             )
                                         },
                                         onRefresh = viewModel::refreshCurrentView,
@@ -497,7 +555,6 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             }
         }
 
-        // Fixed Bottom Navigation Bar matching all screenshots
         ModernBottomNavBar(
             selectedTab = uiState.bottomTab,
             avatarUrl = uiState.authSession.avatarUrl,
@@ -516,7 +573,7 @@ private fun HomeMixedFeed(
     isRefreshing: Boolean,
     isLoadingMore: Boolean,
     error: String?,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    listState: LazyListState,
     onRefresh: () -> Unit,
     onVideoClick: (VideoItem) -> Unit,
     onShortClick: (VideoItem) -> Unit
@@ -591,7 +648,7 @@ private fun VideoListFeed(
     isRefreshing: Boolean,
     isLoadingMore: Boolean,
     error: String?,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    listState: LazyListState,
     isMusicStyle: Boolean,
     headerContent: (@Composable () -> Unit)? = null,
     onRefresh: () -> Unit,
@@ -605,6 +662,9 @@ private fun VideoListFeed(
         }
         error != null && videos.isEmpty() -> {
             ErrorRetryBox(message = error, onRetry = onRefresh)
+        }
+        videos.isEmpty() -> {
+            ErrorRetryBox(message = "No videos available", onRetry = onRefresh)
         }
         else -> {
             PullToRefreshBox(
@@ -656,15 +716,15 @@ private fun VideoListFeed(
 @Composable
 private fun PostsFeed(
     uiState: FeedUiState,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    listState: LazyListState,
     onRefresh: () -> Unit,
     onSignInClick: () -> Unit,
-    onPostClick: (com.mytube.app.data.innertube.CommunityPost) -> Unit
+    onPostClick: (CommunityPost) -> Unit
 ) {
     when {
         !uiState.authSession.isLoggedIn && uiState.posts.isEmpty() -> {
             EmptySignInState(
-                message = "Sign in to view community Posts from creators you follow",
+                message = "Sign in to view community Posts from channels you follow",
                 onSignInClick = onSignInClick
             )
         }
@@ -675,7 +735,7 @@ private fun PostsFeed(
         }
         uiState.posts.isEmpty() -> {
             ErrorRetryBox(
-                message = uiState.error ?: "No community posts found right now",
+                message = uiState.error ?: "No community posts from your subscriptions right now",
                 onRetry = onRefresh
             )
         }
@@ -703,22 +763,21 @@ private fun PostsFeed(
 @Composable
 private fun YouLibraryScreen(
     uiState: FeedUiState,
-    selectedFilter: String,
-    onSelectFilter: (String) -> Unit,
+    listState: LazyListState,
+    onSelectFilter: (YouFilter) -> Unit,
     onAccountClick: () -> Unit,
     onSearchClick: () -> Unit,
     onBellClick: () -> Unit,
-    onPlaylistClick: (com.mytube.app.data.innertube.PlaylistItem) -> Unit,
+    onPlaylistClick: (PlaylistItem) -> Unit,
+    onVideoClick: (VideoItem) -> Unit,
+    onRefresh: () -> Unit,
     onSignInClick: () -> Unit
 ) {
-    val filters = listOf("Recents", "Downloaded", "Playlists", "Music")
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDark)
     ) {
-        // Top header matching Screenshot 10
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -737,8 +796,8 @@ private fun YouLibraryScreen(
             ) {
                 Text(
                     text = if (uiState.authSession.isLoggedIn && uiState.authSession.accountName.isNotBlank()) {
-                        uiState.authSession.accountName.take(14)
-                    } else "Accounts",
+                        uiState.authSession.accountName.take(16)
+                    } else "Sign in",
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
@@ -752,82 +811,83 @@ private fun YouLibraryScreen(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
-            BellWithBadge(badgeText = "9+", onClick = onBellClick)
+            BellWithBadge(unseenCount = uiState.unseenNotificationCount, onClick = onBellClick)
             IconButton(onClick = onSearchClick) {
                 Icon(AppIcons.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(23.dp))
             }
             IconButton(onClick = onAccountClick) {
-                Icon(AppIcons.Settings, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(23.dp))
+                Icon(AppIcons.Settings, contentDescription = "Account", tint = Color.White, modifier = Modifier.size(23.dp))
             }
         }
 
-        // Filter Chips matching Screenshot 10
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(items = filters, key = { it }) { filter ->
-                val isSelected = selectedFilter == filter
-                Row(
+            items(items = YouFilter.entries, key = { it.name }) { filter ->
+                val isSelected = uiState.youFilter == filter
+                Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) Color(0xFF3A3A3A) else PillBg)
+                        .background(if (isSelected) Color.White else PillBg)
                         .clickable { onSelectFilter(filter) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = filter,
-                        color = Color.White,
+                        text = filter.label,
+                        color = if (isSelected) Color.Black else Color.White,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    if (filter == "Recents") {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = AppIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
                 }
             }
         }
 
         if (!uiState.authSession.isLoggedIn) {
             EmptySignInState(
-                message = "Sign in to access Liked videos, Watch later, Saved Shorts & Playlists",
+                message = "Sign in to load your YouTube playlists, watch history, liked videos & watch later",
                 onSignInClick = onSignInClick
             )
-        } else if (uiState.isLoading && uiState.playlists.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
-            }
-        } else {
-            val filtered = remember(uiState.playlists, selectedFilter) {
-                when (selectedFilter) {
-                    "Playlists" -> uiState.playlists.filter {
-                        it.playlistId != "LL" && it.playlistId != "WL"
+        } else if (uiState.youFilter == YouFilter.PLAYLISTS) {
+            when {
+                uiState.isLoading && uiState.playlists.isEmpty() -> {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
                     }
-                    "Music" -> uiState.playlists.filter {
-                        it.title.contains("music", ignoreCase = true) ||
-                            it.title.contains("song", ignoreCase = true)
-                    }
-                    else -> uiState.playlists
                 }
-            }
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 16.dp)
-            ) {
-                items(items = filtered, key = { it.playlistId }) { pl ->
-                    StackedPlaylistCard(
-                        item = pl,
-                        onClick = { onPlaylistClick(pl) }
+                uiState.playlists.isEmpty() -> {
+                    ErrorRetryBox(
+                        message = uiState.error ?: "No playlists found in your account",
+                        onRetry = onRefresh
                     )
                 }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(top = 6.dp, bottom = 16.dp)
+                    ) {
+                        items(items = uiState.playlists, key = { it.playlistId }) { pl ->
+                            StackedPlaylistCard(
+                                item = pl,
+                                onClick = { onPlaylistClick(pl) }
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                VideoListFeed(
+                    videos = uiState.videos,
+                    isLoading = uiState.isLoading,
+                    isRefreshing = uiState.isRefreshing,
+                    isLoadingMore = uiState.isLoadingMore,
+                    error = uiState.error,
+                    listState = listState,
+                    isMusicStyle = false,
+                    onRefresh = onRefresh,
+                    onVideoClick = onVideoClick
+                )
             }
         }
     }
