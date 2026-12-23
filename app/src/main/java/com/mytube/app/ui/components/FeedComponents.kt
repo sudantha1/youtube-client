@@ -24,6 +24,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,14 +60,13 @@ import coil.request.ImageRequest
 import com.mytube.app.data.innertube.ChannelSortMode
 import com.mytube.app.data.innertube.CommunityPost
 import com.mytube.app.data.innertube.FeedChip
+import com.mytube.app.data.innertube.NotificationItem
 import com.mytube.app.data.innertube.PlaylistBadgeType
 import com.mytube.app.data.innertube.PlaylistItem
 import com.mytube.app.data.innertube.SubscribedChannel
 import com.mytube.app.data.innertube.VideoItem
 import com.mytube.app.ui.BottomTab
 import com.mytube.app.ui.TopPill
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 
 val BgDark = Color(0xFF0F0F0F)
 val PillBg = Color(0xFF272727)
@@ -103,9 +105,15 @@ fun YouTubeBrandLogo(label: String = "MyTube") {
 
 @Composable
 fun BellWithBadge(
-    badgeText: String = "9+",
+    unseenCount: Int,
     onClick: () -> Unit
 ) {
+    val badgeText = when {
+        unseenCount <= 0 -> ""
+        unseenCount > 9 -> "9+"
+        else -> unseenCount.toString()
+    }
+
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -119,7 +127,7 @@ fun BellWithBadge(
             tint = Color.White,
             modifier = Modifier.size(24.dp)
         )
-        if (badgeText.isNotBlank()) {
+        if (badgeText.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -146,6 +154,7 @@ fun BellWithBadge(
 fun MainTopBar(
     isSearchOpen: Boolean,
     searchText: String,
+    unseenNotificationCount: Int,
     onSearchTextChange: (String) -> Unit,
     onSubmitSearch: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -195,9 +204,9 @@ fun MainTopBar(
                 Icon(AppIcons.Search, contentDescription = "Search", tint = Color.White)
             }
         } else {
-            YouTubeBrandLogo(label = "YouTube")
+            YouTubeBrandLogo(label = "MyTube")
             Spacer(modifier = Modifier.weight(1f))
-            BellWithBadge(badgeText = "9+", onClick = onBellClick)
+            BellWithBadge(unseenCount = unseenNotificationCount, onClick = onBellClick)
             Spacer(modifier = Modifier.width(4.dp))
             IconButton(onClick = onOpenSearch) {
                 Icon(
@@ -357,7 +366,7 @@ fun ModernBottomNavBar(
             ) {
                 Icon(
                     imageVector = AppIcons.PlusCircle,
-                    contentDescription = "Create",
+                    contentDescription = "Quick Actions",
                     tint = Color.White,
                     modifier = Modifier.size(28.dp)
                 )
@@ -471,18 +480,20 @@ private fun HomeShortTile(
                 .padding(8.dp)
                 .size(20.dp)
         )
-        Text(
-            text = item.title,
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 18.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(horizontal = 10.dp, vertical = 10.dp)
-        )
+        if (item.title.isNotBlank()) {
+            Text(
+                text = item.title,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+            )
+        }
     }
 }
 
@@ -617,7 +628,7 @@ fun ModernVideoCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = video.channelName.take(1).uppercase().ifBlank { "Y" },
+                                text = video.channelName.take(1).uppercase().ifBlank { "?" },
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -640,16 +651,18 @@ fun ModernVideoCard(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = video.displayHandle,
-                        color = TextMuted,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (video.displayAuthor.isNotBlank()) {
+                        Text(
+                            text = video.displayAuthor,
+                            color = TextMuted,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     if (video.compactMeta.isNotBlank()) {
                         Text(
-                            text = if (isMusicStyle) "▷ ${video.compactMeta}" else video.compactMeta,
+                            text = video.compactMeta,
                             color = TextMuted,
                             fontSize = 12.sp,
                             maxLines = 1,
@@ -720,7 +733,7 @@ fun CommunityPostCard(
                     color = Color.White,
                     fontSize = 14.5.sp,
                     lineHeight = 20.sp,
-                    maxLines = 4,
+                    maxLines = 5,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -747,7 +760,7 @@ fun CommunityPostCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = post.authorName.take(1).uppercase().ifBlank { "C" },
+                            text = post.authorName.take(1).uppercase().ifBlank { "?" },
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
@@ -765,7 +778,7 @@ fun CommunityPostCard(
                     val meta = listOfNotNull(
                         post.likeCount.takeIf { it.isNotBlank() },
                         post.publishedTime.takeIf { it.isNotBlank() }
-                    ).joinToString("  ")
+                    ).joinToString(" • ")
                     if (meta.isNotBlank()) {
                         Text(
                             text = meta,
@@ -810,7 +823,7 @@ fun ChannelAvatarStrip(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(items = channels.take(15), key = { it.channelId }) { ch ->
+            items(items = channels.take(20), key = { it.channelId }) { ch ->
                 Column(
                     modifier = Modifier
                         .width(62.dp)
@@ -903,7 +916,6 @@ fun StackedPlaylistCard(
                 .width(152.dp)
                 .height(94.dp)
         ) {
-            // Back stacked folder layer
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -913,7 +925,6 @@ fun StackedPlaylistCard(
                     .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                     .background(Color(0xFF423A36))
             )
-            // Middle stacked folder layer
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -923,7 +934,6 @@ fun StackedPlaylistCard(
                     .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                     .background(Color(0xFF6B5B53))
             )
-            // Main thumbnail card
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1010,8 +1020,140 @@ fun StackedPlaylistCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun NotificationsSheet(
+    notifications: List<NotificationItem>,
+    isLoading: Boolean,
+    isLoggedIn: Boolean,
+    onDismiss: () -> Unit,
+    onSignInClick: () -> Unit,
+    onNotificationClick: (NotificationItem) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFF181818)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp)
+        ) {
+            Text(
+                text = "Notifications",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            HorizontalDivider(color = Color(0xFF2B2B2B), thickness = 0.6.dp)
+
+            when {
+                !isLoggedIn -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                    ) {
+                        EmptySignInState(
+                            message = "Sign in to see your YouTube notifications",
+                            onSignInClick = {
+                                onDismiss()
+                                onSignInClick()
+                            }
+                        )
+                    }
+                }
+                isLoading && notifications.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = AccentRed)
+                    }
+                }
+                notifications.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No notifications", color = TextMuted)
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                    ) {
+                        items(items = notifications, key = { it.id }) { n ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onNotificationClick(n) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                if (n.avatarUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = n.avatarUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = n.message,
+                                        color = Color.White,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 18.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (n.timeText.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = n.timeText,
+                                            color = TextMuted,
+                                            fontSize = 11.5.sp
+                                        )
+                                    }
+                                }
+                                if (n.thumbnailUrl.isNotBlank()) {
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    AsyncImage(
+                                        model = n.thumbnailUrl,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .width(72.dp)
+                                            .height(42.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun AllSubscriptionsScreen(
     channels: List<SubscribedChannel>,
+    isLoading: Boolean,
     sortMode: ChannelSortMode,
     onSortChange: (ChannelSortMode) -> Unit,
     onBack: () -> Unit,
@@ -1059,7 +1201,6 @@ fun AllSubscriptionsScreen(
             }
         }
 
-        // Sort Pill Chip
         Row(
             modifier = Modifier
                 .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -1084,104 +1225,112 @@ fun AllSubscriptionsScreen(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 18.dp)
-        ) {
-            items(items = sortedChannels, key = { it.channelId }) { ch ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onChannelClick(ch) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.size(48.dp)) {
-                        if (ch.avatarUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = ch.avatarUrl,
-                                contentDescription = ch.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF2D2D2D)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = ch.name.take(1).uppercase(),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        if (ch.hasNewActivity) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .size(11.dp)
-                                    .clip(CircleShape)
-                                    .background(LiveBlueDot)
-                                    .border(1.5.dp, BgDark, CircleShape)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = ch.name,
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (ch.isVerified) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = AppIcons.Verified,
-                                    contentDescription = "Verified",
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = ch.handle,
-                            color = TextMuted,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+        if (isLoading && sortedChannels.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AccentRed)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 18.dp)
+            ) {
+                items(items = sortedChannels, key = { it.channelId }) { ch ->
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(PillBg)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .fillMaxWidth()
+                            .clickable { onChannelClick(ch) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = AppIcons.Bell,
-                            contentDescription = "Notifications",
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Icon(
-                            imageVector = AppIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Box(modifier = Modifier.size(48.dp)) {
+                            if (ch.avatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = ch.avatarUrl,
+                                    contentDescription = ch.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF2D2D2D)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = ch.name.take(1).uppercase(),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            if (ch.hasNewActivity) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(LiveBlueDot)
+                                        .border(1.5.dp, BgDark, CircleShape)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = ch.name,
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (ch.isVerified) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = AppIcons.Verified,
+                                        contentDescription = "Verified",
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                            if (ch.handle.isNotBlank()) {
+                                Text(
+                                    text = ch.handle,
+                                    color = TextMuted,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(PillBg)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Bell,
+                                contentDescription = "Notifications",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Icon(
+                                imageVector = AppIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
