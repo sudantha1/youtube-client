@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,11 +81,9 @@ import com.mytube.app.ui.components.TopicChipsRow
 fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
 
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
-    var searchText by rememberSaveable { mutableStateOf("") }
     var showLoginScreen by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +94,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     }
 
     LaunchedEffect(uiState.scrollToTopTrigger) {
-        if (uiState.scrollToTopTrigger > 0) {
+        if (uiState.scrollToTopTrigger > 0 && !isSearchOpen) {
             listState.scrollToItem(0)
         }
     }
@@ -111,8 +108,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    LaunchedEffect(shouldLoadMore, uiState.hasMore, uiState.isLoadingMore, uiState.isLoading) {
-        if (shouldLoadMore && uiState.hasMore && !uiState.isLoadingMore && !uiState.isLoading) {
+    LaunchedEffect(shouldLoadMore, uiState.hasMore, uiState.isLoadingMore, uiState.isLoading, isSearchOpen) {
+        if (!isSearchOpen && shouldLoadMore && uiState.hasMore && !uiState.isLoadingMore && !uiState.isLoading) {
             viewModel.loadMore()
         }
     }
@@ -128,10 +125,25 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         return
     }
 
+    if (isSearchOpen) {
+        SearchScreen(
+            uiState = uiState,
+            onQueryChange = viewModel::fetchSearchSuggestions,
+            onSubmitSearch = viewModel::search,
+            onRemoveRecent = viewModel::removeRecentSearch,
+            onLoadMore = viewModel::loadMoreSearch,
+            onRefresh = { uiState.activeQuery?.let(viewModel::search) },
+            onVideoClick = { toast("Video: ${it.videoId}") },
+            onClose = {
+                isSearchOpen = false
+                viewModel.clearSearch()
+            }
+        )
+        return
+    }
+
     BackHandler(
-        enabled = isSearchOpen ||
-            uiState.activeQuery != null ||
-            uiState.showAllSubscriptions ||
+        enabled = uiState.showAllSubscriptions ||
             uiState.selectedPlaylist != null ||
             uiState.selectedChannel != null ||
             uiState.bottomTab != BottomTab.HOME ||
@@ -141,11 +153,6 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             uiState.selectedChannel != null -> viewModel.closeChannel()
             uiState.showAllSubscriptions -> viewModel.closeAllSubscriptions()
             uiState.selectedPlaylist != null -> viewModel.closePlaylist()
-            isSearchOpen || uiState.activeQuery != null -> {
-                isSearchOpen = false
-                searchText = ""
-                viewModel.clearSearch()
-            }
             uiState.bottomTab != BottomTab.HOME -> viewModel.selectBottomTab(BottomTab.HOME)
             uiState.topPill != TopPill.HOME -> viewModel.selectTopPill(TopPill.HOME)
         }
@@ -242,7 +249,6 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 SheetActionRow("Search YouTube") {
                     showCreateSheet = false
                     isSearchOpen = true
-                    viewModel.selectBottomTab(BottomTab.HOME)
                 }
                 SheetActionRow("Refresh Feed") {
                     showCreateSheet = false
@@ -324,11 +330,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         sortMode = uiState.sortMode,
                         onSortChange = viewModel::setSortMode,
                         onBack = viewModel::closeAllSubscriptions,
-                        onSearchClick = {
-                            viewModel.closeAllSubscriptions()
-                            viewModel.selectBottomTab(BottomTab.HOME)
-                            isSearchOpen = true
-                        },
+                        onSearchClick = { isSearchOpen = true },
                         onChannelClick = viewModel::openChannel
                     )
                 }
@@ -379,10 +381,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         onRetry = viewModel::loadShorts,
                         onShortVisible = viewModel::loadShortDetails,
                         onLoadMore = viewModel::loadMoreShorts,
-                        onSearchClick = {
-                            viewModel.selectBottomTab(BottomTab.HOME)
-                            isSearchOpen = true
-                        },
+                        onSearchClick = { isSearchOpen = true },
                         onActionMessage = toast
                     )
                 }
@@ -396,10 +395,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             if (uiState.authSession.isLoggedIn) showAccountDialog = true
                             else showLoginScreen = true
                         },
-                        onSearchClick = {
-                            viewModel.selectBottomTab(BottomTab.HOME)
-                            isSearchOpen = true
-                        },
+                        onSearchClick = { isSearchOpen = true },
                         onBellClick = openNotifications,
                         onPlaylistClick = viewModel::openPlaylist,
                         onVideoClick = { toast("Video: ${it.videoId}") },
@@ -411,55 +407,28 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 else -> {
                     Column(modifier = Modifier.fillMaxSize().background(BgDark)) {
                         MainTopBar(
-                            isSearchOpen = isSearchOpen,
-                            searchText = searchText,
                             unseenNotificationCount = uiState.unseenNotificationCount,
-                            onSearchTextChange = { searchText = it },
-                            onSubmitSearch = {
-                                keyboard?.hide()
-                                viewModel.search(searchText)
-                            },
                             onOpenSearch = { isSearchOpen = true },
-                            onCloseSearch = {
-                                isSearchOpen = false
-                                searchText = ""
-                                if (uiState.activeQuery != null) viewModel.clearSearch()
-                            },
                             onBellClick = openNotifications
                         )
 
-                        if (uiState.activeQuery == null) {
-                            TopPillStrip(
-                                selectedPill = uiState.topPill,
-                                onPlusClick = { viewModel.selectTopPill(TopPill.MORE) },
-                                onSelectPill = viewModel::selectTopPill
+                        TopPillStrip(
+                            selectedPill = uiState.topPill,
+                            onPlusClick = { viewModel.selectTopPill(TopPill.MORE) },
+                            onSelectPill = viewModel::selectTopPill
+                        )
+
+                        if (uiState.topPill == TopPill.MORE && uiState.chips.isNotEmpty()) {
+                            TopicChipsRow(
+                                chips = uiState.chips,
+                                selectedChipTitle = uiState.selectedChipTitle,
+                                onSelectChip = viewModel::selectChip
                             )
-                            if (uiState.topPill == TopPill.MORE && uiState.chips.isNotEmpty()) {
-                                TopicChipsRow(
-                                    chips = uiState.chips,
-                                    selectedChipTitle = uiState.selectedChipTitle,
-                                    onSelectChip = viewModel::selectChip
-                                )
-                            }
                         }
 
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            when {
-                                uiState.activeQuery != null -> {
-                                    VideoListFeed(
-                                        videos = uiState.videos,
-                                        isLoading = uiState.isLoading,
-                                        isRefreshing = uiState.isRefreshing,
-                                        isLoadingMore = uiState.isLoadingMore,
-                                        error = uiState.error,
-                                        listState = listState,
-                                        isMusicStyle = false,
-                                        onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Video: ${it.videoId}") }
-                                    )
-                                }
-
-                                uiState.topPill == TopPill.HOME || uiState.topPill == TopPill.MORE -> {
+                            when (uiState.topPill) {
+                                TopPill.HOME, TopPill.MORE -> {
                                     HomeMixedFeed(
                                         entries = uiState.homeEntries,
                                         isLoading = uiState.isLoading,
@@ -473,7 +442,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                     )
                                 }
 
-                                uiState.topPill == TopPill.POSTS -> {
+                                TopPill.POSTS -> {
                                     PostsFeed(
                                         uiState = uiState,
                                         listState = listState,
@@ -483,7 +452,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                     )
                                 }
 
-                                uiState.topPill == TopPill.SUBS -> {
+                                TopPill.SUBS -> {
                                     if (!uiState.authSession.isLoggedIn) {
                                         EmptySignInState(
                                             message = "Sign in to view your subscriptions feed",
@@ -513,7 +482,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                     }
                                 }
 
-                                uiState.topPill == TopPill.LIVE -> {
+                                TopPill.LIVE -> {
                                     VideoListFeed(
                                         videos = uiState.videos,
                                         isLoading = uiState.isLoading,
@@ -535,7 +504,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                     )
                                 }
 
-                                uiState.topPill == TopPill.MUSIC -> {
+                                TopPill.MUSIC -> {
                                     VideoListFeed(
                                         videos = uiState.videos,
                                         isLoading = uiState.isLoading,
@@ -642,7 +611,7 @@ private fun HomeMixedFeed(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VideoListFeed(
+internal fun VideoListFeed(
     videos: List<VideoItem>,
     isLoading: Boolean,
     isRefreshing: Boolean,
