@@ -11,26 +11,44 @@ data class VideoItem(
     val publishedTime: String,
     val duration: String,
     val thumbnailUrl: String,
+    val channelId: String = "",
     val channelHandle: String = "",
     val channelAvatarUrl: String = "",
     val isShort: Boolean = false,
     val isLive: Boolean = false,
-    val likeCount: String = "",
-    val commentCount: String = "",
-    val bookmarkCount: String = ""
+    val reelParams: String = ""
 ) {
-    val displayHandle: String
-        get() = when {
-            channelHandle.isNotBlank() -> channelHandle
-            channelName.isNotBlank() -> channelName
-            else -> "@creator"
-        }
+    val displayAuthor: String
+        get() = channelHandle.ifBlank { channelName }
 
     val compactMeta: String
         get() = listOf(viewCount, publishedTime)
             .filter { it.isNotBlank() }
-            .joinToString("  ")
+            .joinToString(" • ")
 }
+
+@Immutable
+data class ShortDetails(
+    val videoId: String,
+    val title: String = "",
+    val channelName: String = "",
+    val channelHandle: String = "",
+    val channelAvatarUrl: String = "",
+    val likeCount: String = "",
+    val commentCount: String = "",
+    val isSubscribed: Boolean = false,
+    val sequenceContinuation: String? = null
+)
+
+@Immutable
+data class NotificationItem(
+    val id: String,
+    val message: String,
+    val timeText: String,
+    val avatarUrl: String,
+    val thumbnailUrl: String,
+    val videoId: String
+)
 
 @Immutable
 data class CommunityPost(
