@@ -14,10 +14,13 @@ import androidx.compose.material3.darkColorScheme
 import com.mytube.app.ui.MainScreen
 
 private val DarkColors = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFFFF1F3D),
-    background = androidx.compose.ui.graphics.Color(0xFF0F0F12),
-    surface = androidx.compose.ui.graphics.Color(0xFF0F0F12),
-    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF1C1C22)
+    primary = androidx.compose.ui.graphics.Color(0xFFFF0033),
+    background = androidx.compose.ui.graphics.Color(0xFF0F0F0F),
+    surface = androidx.compose.ui.graphics.Color(0xFF0F0F0F),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF212121),
+    onBackground = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    onSurface = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFAAAAAA)
 )
 
 class MainActivity : ComponentActivity() {
