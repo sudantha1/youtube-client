@@ -33,6 +33,9 @@ object InnerTubeClient {
     @Volatile
     private var authSession: AuthSession = AuthSession()
 
+    @Volatile
+    private var runtimeVisitorData: String = ""
+
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -41,12 +44,20 @@ object InnerTubeClient {
 
     fun setAuthSession(session: AuthSession) {
         authSession = session
+        if (session.visitorData.isNotBlank()) {
+            runtimeVisitorData = session.visitorData
+        }
+    }
+
+    private fun currentVisitorData(): String {
+        return runtimeVisitorData.ifBlank { authSession.visitorData }
     }
 
     private fun buildContext(): JSONObject {
         val rawCountry = Locale.getDefault().country.uppercase(Locale.US)
         val country = if (rawCountry.length == 2) rawCountry else "US"
         val session = authSession
+        val visitor = currentVisitorData()
 
         val clientObj = JSONObject()
             .put("clientName", CLIENT_NAME)
@@ -54,8 +65,8 @@ object InnerTubeClient {
             .put("hl", "en")
             .put("gl", country)
 
-        if (session.visitorData.isNotBlank()) {
-            clientObj.put("visitorData", session.visitorData)
+        if (visitor.isNotBlank()) {
+            clientObj.put("visitorData", visitor)
         }
 
         val userObj = JSONObject().put("lockedSafetyMode", false)
@@ -68,28 +79,40 @@ object InnerTubeClient {
             .put("user", userObj)
     }
 
-    suspend fun getHomeFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
-        val homeVideos = runCatching { browse("FEwhat_to_watch") }.getOrDefault(emptyList())
-        if (homeVideos.isNotEmpty()) return@withContext homeVideos
-
-        // Account එකේ Watch History off කරලා නම් Subscriptions feed එක පෙන්වීම
-        if (authSession.isLoggedIn) {
-            val subVideos = runCatching { browse("FEsubscriptions") }.getOrDefault(emptyList())
-            if (subVideos.isNotEmpty()) return@withContext subVideos
+    suspend fun getHomeFeedPage(chip: FeedChip? = null): FeedPage = withContext(Dispatchers.IO) {
+        if (chip != null) {
+            if (!chip.token.isNullOrBlank()) {
+                return@withContext continueBrowse(chip.token)
+            }
+            if (!chip.params.isNullOrBlank()) {
+                return@withContext browsePage("FEwhat_to_watch", chip.params)
+            }
         }
 
-        val searchFallback = search("trending videos")
-        if (searchFallback.isNotEmpty()) return@withContext searchFallback
+        val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
+        if (homePage != null && homePage.videos.isNotEmpty()) {
+            return@withContext homePage
+        }
 
-        search("music")
+        if (authSession.isLoggedIn) {
+            val subPage = runCatching { browsePage("FEsubscriptions") }.getOrNull()
+            if (subPage != null && subPage.videos.isNotEmpty()) {
+                return@withContext subPage
+            }
+        }
+
+        val searchFallback = searchPage("trending videos")
+        if (searchFallback.videos.isNotEmpty()) return@withContext searchFallback
+
+        searchPage("videos")
     }
 
-    suspend fun getSubscriptionsFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
-        browse("FEsubscriptions")
+    suspend fun getSubscriptionsPage(): FeedPage = withContext(Dispatchers.IO) {
+        browsePage("FEsubscriptions")
     }
 
-    suspend fun getHistoryFeed(): List<VideoItem> = withContext(Dispatchers.IO) {
-        browse("FEhistory")
+    suspend fun getHistoryPage(): FeedPage = withContext(Dispatchers.IO) {
+        browsePage("FEhistory")
     }
 
     suspend fun getAccountProfile(): AccountProfile? = withContext(Dispatchers.IO) {
@@ -99,24 +122,58 @@ object InnerTubeClient {
         findAccountProfile(root)
     }
 
-    suspend fun browse(browseId: String): List<VideoItem> = withContext(Dispatchers.IO) {
+    suspend fun browsePage(browseId: String, params: String? = null): FeedPage =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("browseId", browseId)
+            if (!params.isNullOrBlank()) {
+                payload.put("params", params)
+            }
+            val root = postJson("$BASE_URL/browse?prettyPrint=false", payload)
+            parseFeedPage(root)
+        }
+
+    suspend fun continueBrowse(continuationToken: String): FeedPage = withContext(Dispatchers.IO) {
         val payload = JSONObject()
             .put("context", buildContext())
-            .put("browseId", browseId)
+            .put("continuation", continuationToken)
         val root = postJson("$BASE_URL/browse?prettyPrint=false", payload)
-        extractVideos(root)
+        parseFeedPage(root)
     }
 
-    suspend fun search(query: String): List<VideoItem> = withContext(Dispatchers.IO) {
+    suspend fun searchPage(query: String): FeedPage = withContext(Dispatchers.IO) {
         val payload = JSONObject()
             .put("context", buildContext())
             .put("query", query)
         val root = postJson("$BASE_URL/search?prettyPrint=false", payload)
-        extractVideos(root)
+        parseFeedPage(root)
+    }
+
+    suspend fun continueSearch(continuationToken: String): FeedPage = withContext(Dispatchers.IO) {
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("continuation", continuationToken)
+        val root = postJson("$BASE_URL/search?prettyPrint=false", payload)
+        parseFeedPage(root)
+    }
+
+    private fun parseFeedPage(root: JSONObject): FeedPage {
+        val newVisitor = root.optJSONObject("responseContext")?.optString("visitorData").orEmpty()
+        if (newVisitor.isNotBlank()) {
+            runtimeVisitorData = newVisitor
+        }
+        return FeedPage(
+            videos = extractVideos(root),
+            continuationToken = extractContinuationToken(root),
+            chips = extractChips(root)
+        )
     }
 
     private fun postJson(url: String, payload: JSONObject): JSONObject {
         val session = authSession
+        val visitor = currentVisitorData()
+
         val builder = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -127,8 +184,8 @@ object InnerTubeClient {
             .header("X-YouTube-Client-Name", "1")
             .header("X-YouTube-Client-Version", CLIENT_VERSION)
 
-        if (session.visitorData.isNotBlank()) {
-            builder.header("X-Goog-Visitor-Id", session.visitorData)
+        if (visitor.isNotBlank()) {
+            builder.header("X-Goog-Visitor-Id", visitor)
         }
 
         if (session.isLoggedIn) {
@@ -159,6 +216,145 @@ object InnerTubeClient {
             if (body.isBlank()) throw IOException("Empty response")
             return JSONObject(body)
         }
+    }
+
+    private fun extractChips(root: JSONObject): List<FeedChip> {
+        val chipBar = findObjectByKey(root, "feedFilterChipBarRenderer") ?: return emptyList()
+        val contents = chipBar.optJSONArray("contents") ?: return emptyList()
+        val chips = ArrayList<FeedChip>(contents.length())
+
+        for (i in 0 until contents.length()) {
+            val chipObj = contents.optJSONObject(i)?.optJSONObject("chipCloudChipRenderer")
+                ?: continue
+            val title = readText(chipObj.optJSONObject("text")).trim()
+            if (title.isBlank()) continue
+
+            val isSelected = chipObj.optBoolean("isSelected", false)
+            val nav = chipObj.optJSONObject("navigationEndpoint")
+            val token = extractTokenFromEndpoint(nav)
+            val params = nav?.optJSONObject("browseEndpoint")
+                ?.optString("params")
+                ?.takeIf { it.isNotBlank() }
+
+            if (token != null || params != null || isSelected) {
+                chips.add(
+                    FeedChip(
+                        title = title,
+                        token = token,
+                        params = params,
+                        isSelected = isSelected
+                    )
+                )
+            }
+        }
+        return chips
+    }
+
+    private fun extractContinuationToken(root: JSONObject): String? {
+        // 1. Continuation / Chip reload response තුළින් ගැනීම
+        for (arrayKey in listOf("onResponseReceivedActions", "onResponseReceivedCommands")) {
+            val actions = root.optJSONArray(arrayKey) ?: continue
+            for (i in 0 until actions.length()) {
+                val action = actions.optJSONObject(i) ?: continue
+                val items = action.optJSONObject("appendContinuationItemsAction")
+                    ?.optJSONArray("continuationItems")
+                    ?: action.optJSONObject("reloadContinuationItemsCommand")
+                        ?.optJSONArray("continuationItems")
+                    ?: continue
+                findTokenInArray(items)?.let { return it }
+            }
+        }
+
+        // 2. Main Home / Subscriptions grid එකේ continuation එක
+        findObjectByKey(root, "richGridRenderer")?.optJSONArray("contents")?.let { items ->
+            findTokenInArray(items)?.let { return it }
+        }
+
+        // 3. History / Search section list එකේ continuation එක
+        findObjectByKey(root, "sectionListRenderer")?.optJSONArray("contents")?.let { items ->
+            findTokenInArray(items)?.let { return it }
+        }
+
+        // 4. Fallback recursive search (shelves skip කරමින්)
+        return findContinuationRecursive(root)
+    }
+
+    private fun findTokenInArray(items: JSONArray): String? {
+        for (i in items.length() - 1 downTo 0) {
+            val obj = items.optJSONObject(i) ?: continue
+            extractTokenFromContinuationItem(obj)?.let { return it }
+        }
+        return null
+    }
+
+    private fun findContinuationRecursive(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("reelShelfRenderer") ||
+                    node.has("richShelfRenderer") ||
+                    node.has("horizontalCardListRenderer") ||
+                    node.has("adSlotRenderer")
+                ) {
+                    return null
+                }
+                extractTokenFromContinuationItem(node)?.let { return it }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = findContinuationRecursive(node.opt(keys.next()))
+                    if (found != null) return found
+                }
+            }
+            is JSONArray -> {
+                for (i in node.length() - 1 downTo 0) {
+                    val found = findContinuationRecursive(node.opt(i))
+                    if (found != null) return found
+                }
+            }
+        }
+        return null
+    }
+
+    private fun extractTokenFromContinuationItem(obj: JSONObject): String? {
+        val renderer = obj.optJSONObject("continuationItemRenderer") ?: return null
+        return extractTokenFromEndpoint(renderer.optJSONObject("continuationEndpoint"))
+    }
+
+    private fun extractTokenFromEndpoint(endpoint: JSONObject?): String? {
+        if (endpoint == null) return null
+        val direct = endpoint.optJSONObject("continuationCommand")?.optString("token").orEmpty()
+        if (direct.isNotBlank()) return direct
+
+        val commands = endpoint.optJSONObject("commandExecutorCommand")?.optJSONArray("commands")
+        if (commands != null) {
+            for (i in 0 until commands.length()) {
+                val token = commands.optJSONObject(i)
+                    ?.optJSONObject("continuationCommand")
+                    ?.optString("token")
+                    .orEmpty()
+                if (token.isNotBlank()) return token
+            }
+        }
+        return null
+    }
+
+    private fun findObjectByKey(node: Any?, targetKey: String): JSONObject? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject(targetKey)?.let { return it }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = findObjectByKey(node.opt(keys.next()), targetKey)
+                    if (found != null) return found
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val found = findObjectByKey(node.opt(i), targetKey)
+                    if (found != null) return found
+                }
+            }
+        }
+        return null
     }
 
     private fun findAccountProfile(node: Any?): AccountProfile? {
@@ -209,6 +405,15 @@ object InnerTubeClient {
     ) {
         when (node) {
             is JSONObject -> {
+                // Ads සහ Shorts shelves skip කිරීම
+                if (node.has("adSlotRenderer") ||
+                    node.has("promotedSparklesWebRenderer") ||
+                    node.has("reelShelfRenderer") ||
+                    node.has("shortsLockupViewModel")
+                ) {
+                    return
+                }
+
                 val renderer = node.optJSONObject("videoRenderer")
                     ?: node.optJSONObject("gridVideoRenderer")
                     ?: node.optJSONObject("compactVideoRenderer")
