@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -33,7 +34,6 @@ object InnerTubeClient {
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-    // Official YouTube Hub browse IDs (used only when account feed/chip has no items)
     private const val YT_LIVE_HUB_ID = "UC4R8DWoMoI7CAwX8_LjQHig"
     private const val YT_MUSIC_HUB_ID = "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
     private const val CHANNEL_POSTS_PARAMS = "EgVwb3N0c6oBAxAB"
@@ -88,8 +88,6 @@ object InnerTubeClient {
             .put("user", userObj)
     }
 
-    // --- Real Account Notifications ---
-
     suspend fun getUnseenNotificationCount(): Int = withContext(Dispatchers.IO) {
         if (!authSession.isLoggedIn) return@withContext 0
         val payload = JSONObject().put("context", buildContext())
@@ -108,8 +106,6 @@ object InnerTubeClient {
         extractNotifications(root, list, seen)
         list
     }
-
-    // --- Real Account Guide (Subscribed Channels + Live status + User Playlists) ---
 
     suspend fun getGuideData(): GuideData = withContext(Dispatchers.IO) {
         if (!authSession.isLoggedIn) return@withContext GuideData(emptyList(), emptyList())
@@ -149,8 +145,6 @@ object InnerTubeClient {
         merged.values.toList()
     }
 
-    // --- Real Home Feed ---
-
     suspend fun getHomeFeedPage(chip: FeedChip? = null): FeedPage = withContext(Dispatchers.IO) {
         if (chip != null) {
             if (!chip.token.isNullOrBlank()) {
@@ -175,8 +169,6 @@ object InnerTubeClient {
 
         browsePage(YT_MUSIC_HUB_ID)
     }
-
-    // --- Real Shorts Feed + Real Per-Short Metadata ---
 
     suspend fun getShortsPage(): FeedPage = withContext(Dispatchers.IO) {
         val homeShorts = runCatching { browsePage("FEwhat_to_watch") }
@@ -264,8 +256,6 @@ object InnerTubeClient {
             shorts to next
         }
 
-    // --- Real Community Posts (from Account Subscriptions + Subscribed Channels) ---
-
     suspend fun getPostsPage(subscribedChannels: List<SubscribedChannel>): FeedPage =
         withContext(Dispatchers.IO) {
             val collected = ArrayList<CommunityPost>()
@@ -293,7 +283,6 @@ object InnerTubeClient {
                 if (continuation.isNullOrBlank()) continuation = homePage.continuationToken
             }
 
-            // If subscriptions feed page 1 had few posts, pull real Posts from the user's subscribed channels
             if (collected.size < 4 && subscribedChannels.isNotEmpty()) {
                 val candidates = subscribedChannels
                     .sortedByDescending { it.hasNewActivity }
@@ -314,8 +303,6 @@ object InnerTubeClient {
             )
         }
 
-    // --- Real Subscriptions Feed ---
-
     suspend fun getSubscriptionsPage(): FeedPage = withContext(Dispatchers.IO) {
         val subPage = browsePage("FEsubscriptions")
         val channels = if (subPage.channels.isNotEmpty()) {
@@ -326,13 +313,9 @@ object InnerTubeClient {
         subPage.copy(channels = channels)
     }
 
-    // --- Real Channel Page (when clicking a subscribed channel) ---
-
     suspend fun getChannelVideosPage(channelId: String): FeedPage = withContext(Dispatchers.IO) {
         browsePage(channelId)
     }
-
-    // --- Real Live Feed (Account Live Subscriptions + Account Live Chip + YouTube Live Hub) ---
 
     suspend fun getLivePage(
         subscribedChannels: List<SubscribedChannel>,
@@ -350,13 +333,11 @@ object InnerTubeClient {
             }
         }
 
-        // 1. Live streams from the user's Subscriptions feed
         if (authSession.isLoggedIn) {
             val subVideos = runCatching { browsePage("FEsubscriptions").videos }
                 .getOrDefault(emptyList())
             addLive(subVideos, onlyLiveFlag = true)
 
-            // 2. Channels explicitly marked LIVE in the user's YouTube Guide
             val liveSubs = subscribedChannels.filter { it.isLive }.take(6)
             for (ch in liveSubs) {
                 val chVideos = runCatching { browsePage(ch.channelId).videos }
@@ -365,7 +346,6 @@ object InnerTubeClient {
             }
         }
 
-        // 3. User's real Home "Live" algorithm chip
         val liveChip = homeChips.firstOrNull { it.title.equals("Live", ignoreCase = true) }
         if (liveChip != null) {
             val chipPage = runCatching { getHomeFeedPage(liveChip) }.getOrNull()
@@ -375,7 +355,6 @@ object InnerTubeClient {
             }
         }
 
-        // 4. Official YouTube Live Hub (personalized with account cookies)
         if (liveVideos.size < 8) {
             val hubPage = runCatching { browsePage(YT_LIVE_HUB_ID) }.getOrNull()
             if (hubPage != null) {
@@ -384,7 +363,6 @@ object InnerTubeClient {
             }
         }
 
-        // Build real live channels row from subscribed live channels + live stream authors
         val liveChannels = LinkedHashMap<String, SubscribedChannel>()
         subscribedChannels.filter { it.isLive }.forEach { ch ->
             liveChannels[ch.channelId] = ch
@@ -409,8 +387,6 @@ object InnerTubeClient {
         )
     }
 
-    // --- Real Music Feed (Account Music Chip + Personalized YouTube Music Hub) ---
-
     suspend fun getMusicPage(homeChips: List<FeedChip>): FeedPage = withContext(Dispatchers.IO) {
         val musicChip = homeChips.firstOrNull { it.title.equals("Music", ignoreCase = true) }
         if (musicChip != null) {
@@ -421,8 +397,6 @@ object InnerTubeClient {
         }
         browsePage(YT_MUSIC_HUB_ID)
     }
-
-    // --- Real Library Playlists (Zero Hardcoded Items) ---
 
     suspend fun getLibraryPlaylists(): List<PlaylistItem> = withContext(Dispatchers.IO) {
         if (!authSession.isLoggedIn) return@withContext emptyList()
@@ -501,6 +475,32 @@ object InnerTubeClient {
             .put("continuation", continuationToken)
         val root = postJson("$BASE_URL/search?prettyPrint=false", payload)
         parseFeedPage(root)
+    }
+
+    suspend fun getSearchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        val clean = query.trim()
+        if (clean.isEmpty()) return@withContext emptyList()
+        val encoded = URLEncoder.encode(clean, "UTF-8")
+        val url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=$encoded"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext emptyList()
+            val body = response.body?.string().orEmpty()
+            if (body.isBlank()) return@withContext emptyList()
+            val root = JSONArray(body)
+            val arr = root.optJSONArray(1) ?: return@withContext emptyList()
+            val list = ArrayList<String>(arr.length())
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim()
+                if (item.isNotEmpty()) list.add(item)
+            }
+            list
+        }
     }
 
     private fun parseFeedPage(root: JSONObject): FeedPage {
@@ -593,8 +593,6 @@ object InnerTubeClient {
             return JSONObject(body)
         }
     }
-
-    // --- Parsers ---
 
     private fun extractNotifications(
         node: Any?,
@@ -775,7 +773,6 @@ object InnerTubeClient {
                 if (canon.startsWith("/@")) channelHandle = canon.substring(1)
             }
 
-            // Newer Shorts metapanel channel bar
             findObjectByKey(overlay, "reelChannelBarViewModel")?.let { bar ->
                 bar.optJSONObject("channelName")?.optString("content")
                     ?.takeIf { it.isNotBlank() }?.let {
@@ -794,7 +791,6 @@ object InnerTubeClient {
                     ?.takeIf { it.isNotBlank() }?.let { title = it }
             }
 
-            // Like count
             val likeBtn = overlay.optJSONObject("likeButton")
             likeCount = readText(
                 likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountWithLikeText")
@@ -812,7 +808,6 @@ object InnerTubeClient {
                     .orEmpty()
             }
 
-            // Comment count
             val commentBtn = overlay.optJSONObject("viewCommentsButton")
             commentCount = readText(
                 commentBtn?.optJSONObject("buttonRenderer")?.optJSONObject("text")
@@ -820,7 +815,6 @@ object InnerTubeClient {
                 commentBtn?.optJSONObject("buttonViewModel")?.optString("title").orEmpty()
             }
 
-            // Subscribed state
             findObjectByKey(overlay, "subscribeButtonRenderer")?.let { sb ->
                 isSubscribed = sb.optBoolean("subscribed", false)
             }
@@ -863,7 +857,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 1. Shorts
                 node.optJSONObject("shortsLockupViewModel")?.let { obj ->
                     parseShortsLockup(obj)?.let { item ->
                         if (seenShorts.add(item.videoId)) shorts.add(item)
@@ -877,7 +870,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 2. Community Posts
                 val postObj = node.optJSONObject("backstagePostRenderer")
                     ?: node.optJSONObject("sharedPostRenderer")
                     ?: node.optJSONObject("postRenderer")
@@ -888,7 +880,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 3. Channels
                 val channelObj = node.optJSONObject("channelListItemRenderer")
                     ?: node.optJSONObject("channelRenderer")
                     ?: node.optJSONObject("gridChannelRenderer")
@@ -899,7 +890,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 4. Legacy Playlists
                 val playlistObj = node.optJSONObject("gridPlaylistRenderer")
                     ?: node.optJSONObject("compactPlaylistRenderer")
                     ?: node.optJSONObject("playlistRenderer")
@@ -910,7 +900,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 5. Modern lockupViewModel
                 node.optJSONObject("lockupViewModel")?.let { lockup ->
                     when (lockup.optString("contentType")) {
                         "LOCKUP_CONTENT_TYPE_PLAYLIST" -> {
@@ -932,7 +921,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // 6. Standard Video Renderers
                 val videoRenderer = node.optJSONObject("videoRenderer")
                     ?: node.optJSONObject("gridVideoRenderer")
                     ?: node.optJSONObject("compactVideoRenderer")
