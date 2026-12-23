@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,9 +53,10 @@ fun ShortsScreen(
     shorts: List<VideoItem>,
     shortDetailsMap: Map<String, ShortDetails>,
     initialVideoId: String?,
+    refreshTrigger: Int,
     isLoading: Boolean,
     error: String?,
-    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onShortVisible: (VideoItem) -> Unit,
     onLoadMore: () -> Unit,
     onSearchClick: () -> Unit,
@@ -81,7 +83,7 @@ fun ShortsScreen(
                 ) {
                     Text(text = error, color = Color.White)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onRetry) {
+                    Button(onClick = onRefresh) {
                         Text("Retry")
                     }
                 }
@@ -91,9 +93,9 @@ fun ShortsScreen(
                     modifier = Modifier.align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("No Shorts found from your account feed", color = Color.White)
+                    Text("No Shorts found", color = Color.White)
                     Spacer(modifier = Modifier.height(10.dp))
-                    Button(onClick = onRetry) {
+                    Button(onClick = onRefresh) {
                         Text("Reload Shorts")
                     }
                 }
@@ -108,6 +110,12 @@ fun ShortsScreen(
                     initialPage = startIndex,
                     pageCount = { shorts.size }
                 )
+
+                LaunchedEffect(refreshTrigger) {
+                    if (refreshTrigger > 0) {
+                        pagerState.scrollToPage(0)
+                    }
+                }
 
                 LaunchedEffect(pagerState.currentPage, shorts.size) {
                     shorts.getOrNull(pagerState.currentPage)?.let(onShortVisible)
@@ -132,19 +140,62 @@ fun ShortsScreen(
             }
         }
 
+        // Top Overlay Bar (Shorts ▾ on left, Refresh / Search / More on right)
         Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(top = 6.dp, end = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onRefresh)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Shorts",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = AppIcons.ChevronDown,
+                    contentDescription = "Refresh Shorts",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            if (isLoading && shorts.isNotEmpty()) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    imageVector = AppIcons.Remix,
+                    contentDescription = "Refresh Shorts",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             IconButton(onClick = onSearchClick) {
                 Icon(
                     imageVector = AppIcons.Search,
                     contentDescription = "Search",
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
             IconButton(onClick = { onActionMessage("Shorts options") }) {
@@ -152,7 +203,7 @@ fun ShortsScreen(
                     imageVector = AppIcons.MoreHoriz,
                     contentDescription = "More",
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
         }
@@ -292,49 +343,63 @@ private fun ShortPageItem(
                 .align(Alignment.BottomStart)
                 .padding(start = 12.dp, end = 82.dp, bottom = 16.dp)
         ) {
-            if (realAuthor.isNotBlank() || realAvatar.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (realAvatar.isNotBlank()) {
-                        AsyncImage(
-                            model = realAvatar,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    if (realAuthor.isNotBlank()) {
-                        Text(
-                            text = realAuthor,
-                            color = Color.White,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (realAvatar.isNotBlank()) {
+                    AsyncImage(
+                        model = realAvatar,
+                        contentDescription = realAuthor,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF282828))
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSubscribed) Color(0xFF2E2E2E) else Color.White)
-                            .clickable { isSubscribed = !isSubscribed }
-                            .padding(horizontal = 13.dp, vertical = 6.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF282828)),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isSubscribed) "Subscribed" else "Subscribe",
-                            color = if (isSubscribed) Color.White else Color.Black,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = realAuthor.removePrefix("@").take(1).uppercase().ifBlank { "S" },
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                if (realAuthor.isNotBlank()) {
+                    Text(
+                        text = realAuthor,
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isSubscribed) Color(0xFF2E2E2E) else Color.White)
+                        .clickable { isSubscribed = !isSubscribed }
+                        .padding(horizontal = 13.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (isSubscribed) "Subscribed" else "Subscribe",
+                        color = if (isSubscribed) Color.White else Color.Black,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             if (realTitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = realTitle,
                     color = Color.White,
