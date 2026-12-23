@@ -19,6 +19,11 @@ data class AccountProfile(
     val avatarUrl: String
 )
 
+data class GuideData(
+    val channels: List<SubscribedChannel>,
+    val playlists: List<PlaylistItem>
+)
+
 object InnerTubeClient {
 
     private const val ORIGIN = "https://www.youtube.com"
@@ -27,6 +32,11 @@ object InnerTubeClient {
     private const val CLIENT_VERSION = "2.20261118.01.00"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    // Official YouTube Hub browse IDs (used only when account feed/chip has no items)
+    private const val YT_LIVE_HUB_ID = "UC4R8DWoMoI7CAwX8_LjQHig"
+    private const val YT_MUSIC_HUB_ID = "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+    private const val CHANNEL_POSTS_PARAMS = "EgVwb3N0c6oBAxAB"
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -78,6 +88,69 @@ object InnerTubeClient {
             .put("user", userObj)
     }
 
+    // --- Real Account Notifications ---
+
+    suspend fun getUnseenNotificationCount(): Int = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext 0
+        val payload = JSONObject().put("context", buildContext())
+        val root = postJson("$BASE_URL/notification/get_unseen_count?prettyPrint=false", payload)
+        findIntByKey(root, "unseenCount") ?: 0
+    }
+
+    suspend fun getNotifications(): List<NotificationItem> = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext emptyList()
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("notificationsMenuRequestType", "NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX")
+        val root = postJson("$BASE_URL/notification/get_notification_menu?prettyPrint=false", payload)
+        val list = ArrayList<NotificationItem>(24)
+        val seen = HashSet<String>(24)
+        extractNotifications(root, list, seen)
+        list
+    }
+
+    // --- Real Account Guide (Subscribed Channels + Live status + User Playlists) ---
+
+    suspend fun getGuideData(): GuideData = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext GuideData(emptyList(), emptyList())
+        val payload = JSONObject().put("context", buildContext())
+        val root = postJson("$BASE_URL/guide?prettyPrint=false", payload)
+
+        val channels = ArrayList<SubscribedChannel>(64)
+        val playlists = ArrayList<PlaylistItem>(32)
+        val seenChannels = HashSet<String>(64)
+        val seenPlaylists = HashSet<String>(32)
+
+        extractGuideData(root, channels, playlists, seenChannels, seenPlaylists)
+        GuideData(channels = channels, playlists = playlists)
+    }
+
+    suspend fun getSubscribedChannels(): List<SubscribedChannel> = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext emptyList()
+        val guideChannels = runCatching { getGuideData().channels }.getOrDefault(emptyList())
+        val feChannels = runCatching { browsePage("FEchannels").channels }.getOrDefault(emptyList())
+
+        val guideById = guideChannels.associateBy { it.channelId }
+        val merged = LinkedHashMap<String, SubscribedChannel>(feChannels.size + guideChannels.size)
+
+        for (ch in feChannels) {
+            val g = guideById[ch.channelId]
+            merged[ch.channelId] = ch.copy(
+                avatarUrl = ch.avatarUrl.ifBlank { g?.avatarUrl.orEmpty() },
+                hasNewActivity = ch.hasNewActivity || (g?.hasNewActivity == true),
+                isLive = ch.isLive || (g?.isLive == true)
+            )
+        }
+        for (g in guideChannels) {
+            if (!merged.containsKey(g.channelId)) {
+                merged[g.channelId] = g
+            }
+        }
+        merged.values.toList()
+    }
+
+    // --- Real Home Feed ---
+
     suspend fun getHomeFeedPage(chip: FeedChip? = null): FeedPage = withContext(Dispatchers.IO) {
         if (chip != null) {
             if (!chip.token.isNullOrBlank()) {
@@ -100,8 +173,10 @@ object InnerTubeClient {
             }
         }
 
-        searchPage("trending videos")
+        browsePage(YT_MUSIC_HUB_ID)
     }
+
+    // --- Real Shorts Feed + Real Per-Short Metadata ---
 
     suspend fun getShortsPage(): FeedPage = withContext(Dispatchers.IO) {
         val homeShorts = runCatching { browsePage("FEwhat_to_watch") }
@@ -116,118 +191,260 @@ object InnerTubeClient {
             )
         }
 
+        val subShorts = runCatching { browsePage("FEsubscriptions") }
+            .getOrNull()
+            ?.takeIf { it.shorts.isNotEmpty() }
+
+        if (subShorts != null) {
+            return@withContext FeedPage(
+                videos = emptyList(),
+                shorts = subShorts.shorts,
+                continuationToken = subShorts.continuationToken
+            )
+        }
+
         val feShorts = runCatching { browsePage("FEshorts") }.getOrNull()
         if (feShorts != null && feShorts.shorts.isNotEmpty()) {
             return@withContext feShorts
         }
 
-        val searchShorts = searchPage("shorts #shorts")
-        val merged = (searchShorts.shorts + searchShorts.videos.map {
-            it.copy(
-                isShort = true,
-                thumbnailUrl = if (it.thumbnailUrl.isNotBlank()) it.thumbnailUrl
-                else "https://i.ytimg.com/vi/${it.videoId}/oar2.jpg"
+        FeedPage(videos = emptyList(), shorts = emptyList())
+    }
+
+    suspend fun getShortDetails(videoId: String, reelParams: String = ""): ShortDetails? =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("playerRequest", JSONObject().put("videoId", videoId))
+                .put("disablePlayerResponse", false)
+            if (reelParams.isNotBlank()) {
+                payload.put("params", reelParams)
+            }
+
+            val root = postJson("$BASE_URL/reel/reel_item_watch?prettyPrint=false", payload)
+            parseShortDetails(videoId, root)
+        }
+
+    suspend fun getShortsSequence(continuation: String): Pair<List<VideoItem>, String?> =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("continuation", continuation)
+            val root = postJson("$BASE_URL/reel/reel_watch_sequence?prettyPrint=false", payload)
+
+            val entries = root.optJSONArray("entries")
+            val shorts = ArrayList<VideoItem>()
+            if (entries != null) {
+                for (i in 0 until entries.length()) {
+                    val endpoint = entries.optJSONObject(i)
+                        ?.optJSONObject("command")
+                        ?.optJSONObject("reelWatchEndpoint") ?: continue
+                    val id = endpoint.optString("videoId")
+                    if (id.length != 11) continue
+                    val thumb = readLastThumbnail(
+                        endpoint.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                    ).ifBlank { "https://i.ytimg.com/vi/$id/hqdefault.jpg" }
+                    val params = endpoint.optString("params")
+                    shorts.add(
+                        VideoItem(
+                            videoId = id,
+                            title = "",
+                            channelName = "",
+                            viewCount = "",
+                            publishedTime = "",
+                            duration = "",
+                            thumbnailUrl = thumb,
+                            isShort = true,
+                            reelParams = params
+                        )
+                    )
+                }
+            }
+            val next = root.optString("continuation").takeIf { it.isNotBlank() }
+            shorts to next
+        }
+
+    // --- Real Community Posts (from Account Subscriptions + Subscribed Channels) ---
+
+    suspend fun getPostsPage(subscribedChannels: List<SubscribedChannel>): FeedPage =
+        withContext(Dispatchers.IO) {
+            val collected = ArrayList<CommunityPost>()
+            val seen = HashSet<String>()
+
+            fun addAll(items: List<CommunityPost>) {
+                for (p in items) {
+                    if (seen.add(p.postId)) collected.add(p)
+                }
+            }
+
+            var continuation: String? = null
+
+            if (authSession.isLoggedIn) {
+                val subPage = runCatching { browsePage("FEsubscriptions") }.getOrNull()
+                if (subPage != null) {
+                    addAll(subPage.posts)
+                    continuation = subPage.continuationToken
+                }
+            }
+
+            val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
+            if (homePage != null) {
+                addAll(homePage.posts)
+                if (continuation.isNullOrBlank()) continuation = homePage.continuationToken
+            }
+
+            // If subscriptions feed page 1 had few posts, pull real Posts from the user's subscribed channels
+            if (collected.size < 4 && subscribedChannels.isNotEmpty()) {
+                val candidates = subscribedChannels
+                    .sortedByDescending { it.hasNewActivity }
+                    .take(6)
+                for (ch in candidates) {
+                    val chPosts = runCatching {
+                        browsePage(ch.channelId, CHANNEL_POSTS_PARAMS).posts
+                    }.getOrDefault(emptyList())
+                    addAll(chPosts)
+                    if (collected.size >= 12) break
+                }
+            }
+
+            FeedPage(
+                videos = emptyList(),
+                posts = collected,
+                continuationToken = continuation
             )
-        }).distinctBy { it.videoId }
+        }
 
-        FeedPage(
-            videos = emptyList(),
-            shorts = merged,
-            continuationToken = searchShorts.continuationToken
-        )
-    }
-
-    suspend fun getPostsPage(): FeedPage = withContext(Dispatchers.IO) {
-        val subPage = runCatching { browsePage("FEsubscriptions") }.getOrNull()
-        val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
-        val combined = ((subPage?.posts.orEmpty()) + (homePage?.posts.orEmpty()))
-            .distinctBy { it.postId }
-
-        FeedPage(
-            videos = emptyList(),
-            posts = combined,
-            continuationToken = subPage?.continuationToken ?: homePage?.continuationToken
-        )
-    }
+    // --- Real Subscriptions Feed ---
 
     suspend fun getSubscriptionsPage(): FeedPage = withContext(Dispatchers.IO) {
-        browsePage("FEsubscriptions")
+        val subPage = browsePage("FEsubscriptions")
+        val channels = if (subPage.channels.isNotEmpty()) {
+            subPage.channels
+        } else {
+            runCatching { getGuideData().channels }.getOrDefault(emptyList())
+        }
+        subPage.copy(channels = channels)
     }
 
-    suspend fun getSubscribedChannels(): List<SubscribedChannel> = withContext(Dispatchers.IO) {
-        val fromChannels = runCatching { browsePage("FEchannels").channels }
-            .getOrDefault(emptyList())
-        if (fromChannels.isNotEmpty()) return@withContext fromChannels
+    // --- Real Channel Page (when clicking a subscribed channel) ---
 
-        runCatching { browsePage("FEsubscriptions").channels }.getOrDefault(emptyList())
+    suspend fun getChannelVideosPage(channelId: String): FeedPage = withContext(Dispatchers.IO) {
+        browsePage(channelId)
     }
 
-    suspend fun getLivePage(): FeedPage = withContext(Dispatchers.IO) {
-        // Search Live filter param ("EgJAAQ==" = Features: Live)
-        val liveSearch = runCatching { searchPage("live", params = "EgJAAQ==") }.getOrNull()
-        val subLive = runCatching { browsePage("FEsubscriptions").videos }
-            .getOrDefault(emptyList())
-            .filter { it.isLive }
+    // --- Real Live Feed (Account Live Subscriptions + Account Live Chip + YouTube Live Hub) ---
 
-        val combined = (subLive + liveSearch?.videos.orEmpty())
-            .map { it.copy(isLive = true) }
-            .distinctBy { it.videoId }
+    suspend fun getLivePage(
+        subscribedChannels: List<SubscribedChannel>,
+        homeChips: List<FeedChip>
+    ): FeedPage = withContext(Dispatchers.IO) {
+        val liveVideos = ArrayList<VideoItem>()
+        val seenIds = HashSet<String>()
+        var continuation: String? = null
 
-        if (combined.isNotEmpty()) {
-            return@withContext FeedPage(
-                videos = combined,
-                continuationToken = liveSearch?.continuationToken
-            )
+        fun addLive(items: List<VideoItem>, onlyLiveFlag: Boolean) {
+            for (v in items) {
+                if ((!onlyLiveFlag || v.isLive) && seenIds.add(v.videoId)) {
+                    liveVideos.add(v.copy(isLive = true))
+                }
+            }
         }
 
-        val fallback = searchPage("live stream")
+        // 1. Live streams from the user's Subscriptions feed
+        if (authSession.isLoggedIn) {
+            val subVideos = runCatching { browsePage("FEsubscriptions").videos }
+                .getOrDefault(emptyList())
+            addLive(subVideos, onlyLiveFlag = true)
+
+            // 2. Channels explicitly marked LIVE in the user's YouTube Guide
+            val liveSubs = subscribedChannels.filter { it.isLive }.take(6)
+            for (ch in liveSubs) {
+                val chVideos = runCatching { browsePage(ch.channelId).videos }
+                    .getOrDefault(emptyList())
+                addLive(chVideos, onlyLiveFlag = true)
+            }
+        }
+
+        // 3. User's real Home "Live" algorithm chip
+        val liveChip = homeChips.firstOrNull { it.title.equals("Live", ignoreCase = true) }
+        if (liveChip != null) {
+            val chipPage = runCatching { getHomeFeedPage(liveChip) }.getOrNull()
+            if (chipPage != null) {
+                addLive(chipPage.videos, onlyLiveFlag = false)
+                continuation = chipPage.continuationToken
+            }
+        }
+
+        // 4. Official YouTube Live Hub (personalized with account cookies)
+        if (liveVideos.size < 8) {
+            val hubPage = runCatching { browsePage(YT_LIVE_HUB_ID) }.getOrNull()
+            if (hubPage != null) {
+                addLive(hubPage.videos, onlyLiveFlag = false)
+                if (continuation.isNullOrBlank()) continuation = hubPage.continuationToken
+            }
+        }
+
+        // Build real live channels row from subscribed live channels + live stream authors
+        val liveChannels = LinkedHashMap<String, SubscribedChannel>()
+        subscribedChannels.filter { it.isLive }.forEach { ch ->
+            liveChannels[ch.channelId] = ch
+        }
+        liveVideos.forEach { v ->
+            val cid = v.channelId.ifBlank { v.channelName }
+            if (cid.isNotBlank() && !liveChannels.containsKey(cid) && v.channelName.isNotBlank()) {
+                liveChannels[cid] = SubscribedChannel(
+                    channelId = v.channelId.ifBlank { cid },
+                    name = v.channelName,
+                    handle = v.channelHandle,
+                    avatarUrl = v.channelAvatarUrl,
+                    isLive = true
+                )
+            }
+        }
+
         FeedPage(
-            videos = fallback.videos.map { it.copy(isLive = true) },
-            continuationToken = fallback.continuationToken
+            videos = liveVideos,
+            channels = liveChannels.values.toList(),
+            continuationToken = continuation
         )
     }
 
+    // --- Real Music Feed (Account Music Chip + Personalized YouTube Music Hub) ---
+
     suspend fun getMusicPage(homeChips: List<FeedChip>): FeedPage = withContext(Dispatchers.IO) {
-        val musicChip = homeChips.firstOrNull {
-            it.title.equals("Music", ignoreCase = true)
-        }
+        val musicChip = homeChips.firstOrNull { it.title.equals("Music", ignoreCase = true) }
         if (musicChip != null) {
             val chipPage = runCatching { getHomeFeedPage(musicChip) }.getOrNull()
             if (chipPage != null && chipPage.videos.isNotEmpty()) {
                 return@withContext chipPage
             }
         }
-        searchPage("official music video")
+        browsePage(YT_MUSIC_HUB_ID)
     }
 
+    // --- Real Library Playlists (Zero Hardcoded Items) ---
+
     suspend fun getLibraryPlaylists(): List<PlaylistItem> = withContext(Dispatchers.IO) {
-        val fromLibrary = runCatching { browsePage("FElibrary").playlists }
-            .getOrDefault(emptyList())
-        val fromAgg = runCatching { browsePage("FEplaylist_aggregation").playlists }
-            .getOrDefault(emptyList())
+        if (!authSession.isLoggedIn) return@withContext emptyList()
 
-        val combined = (fromLibrary + fromAgg).distinctBy { it.playlistId }
-        if (combined.isNotEmpty()) return@withContext combined
-
-        if (authSession.isLoggedIn) {
-            return@withContext listOf(
-                PlaylistItem(
-                    playlistId = "LL",
-                    title = "Liked videos",
-                    subtitle = "Private",
-                    thumbnailUrl = "",
-                    badgeType = PlaylistBadgeType.LIKE
-                ),
-                PlaylistItem(
-                    playlistId = "WL",
-                    title = "Watch later",
-                    subtitle = "Private",
-                    thumbnailUrl = "",
-                    badgeType = PlaylistBadgeType.CLOCK
-                )
-            )
+        val merged = LinkedHashMap<String, PlaylistItem>()
+        fun addNormalized(items: List<PlaylistItem>) {
+            for (item in items) {
+                val normId = item.playlistId.removePrefix("VL")
+                if (normId.isBlank()) continue
+                val existing = merged[normId]
+                if (existing == null || (existing.thumbnailUrl.isBlank() && item.thumbnailUrl.isNotBlank())) {
+                    merged[normId] = item.copy(playlistId = normId)
+                }
+            }
         }
-        emptyList()
+
+        runCatching { browsePage("FEyou").playlists }.getOrNull()?.let(::addNormalized)
+        runCatching { browsePage("FElibrary").playlists }.getOrNull()?.let(::addNormalized)
+        runCatching { browsePage("FEplaylist_aggregation").playlists }.getOrNull()?.let(::addNormalized)
+        runCatching { getGuideData().playlists }.getOrNull()?.let(::addNormalized)
+
+        merged.values.toList()
     }
 
     suspend fun getPlaylistPage(playlistId: String): FeedPage = withContext(Dispatchers.IO) {
@@ -377,6 +594,256 @@ object InnerTubeClient {
         }
     }
 
+    // --- Parsers ---
+
+    private fun extractNotifications(
+        node: Any?,
+        out: MutableList<NotificationItem>,
+        seen: MutableSet<String>
+    ) {
+        when (node) {
+            is JSONObject -> {
+                val nr = node.optJSONObject("notificationRenderer")
+                if (nr != null) {
+                    val id = nr.optString("notificationId").ifBlank { "${out.size}_${nr.hashCode()}" }
+                    val msg = readText(nr.optJSONObject("shortMessage"))
+                    if (msg.isNotBlank() && seen.add(id)) {
+                        val time = readText(nr.optJSONObject("sentTimeText"))
+                        val avatar = readLastThumbnail(nr.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+                        val thumb = readLastThumbnail(nr.optJSONObject("videoThumbnail")?.optJSONArray("thumbnails"))
+                        val videoId = nr.optJSONObject("navigationEndpoint")
+                            ?.optJSONObject("watchEndpoint")
+                            ?.optString("videoId")
+                            .orEmpty()
+                        out.add(
+                            NotificationItem(
+                                id = id,
+                                message = msg,
+                                timeText = time,
+                                avatarUrl = avatar,
+                                thumbnailUrl = thumb,
+                                videoId = videoId
+                            )
+                        )
+                    }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    extractNotifications(node.opt(keys.next()), out, seen)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    extractNotifications(node.opt(i), out, seen)
+                }
+            }
+        }
+    }
+
+    private fun extractGuideData(
+        node: Any?,
+        channels: MutableList<SubscribedChannel>,
+        playlists: MutableList<PlaylistItem>,
+        seenChannels: MutableSet<String>,
+        seenPlaylists: MutableSet<String>
+    ) {
+        when (node) {
+            is JSONObject -> {
+                val subSection = node.optJSONObject("guideSubscriptionsSectionRenderer")
+                if (subSection != null) {
+                    collectGuideChannels(subSection, channels, seenChannels)
+                    return
+                }
+                val entry = node.optJSONObject("guideEntryRenderer")
+                if (entry != null) {
+                    val browse = entry.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("browseEndpoint")
+                    val browseId = browse?.optString("browseId").orEmpty()
+                    val title = readText(entry.optJSONObject("formattedTitle"))
+                    if (browseId.startsWith("VL") && title.isNotBlank()) {
+                        val plId = browseId.removePrefix("VL")
+                        if (seenPlaylists.add(plId)) {
+                            playlists.add(
+                                PlaylistItem(
+                                    playlistId = plId,
+                                    title = title,
+                                    subtitle = "Playlist",
+                                    thumbnailUrl = "",
+                                    badgeType = resolvePlaylistBadge(plId, title)
+                                )
+                            )
+                        }
+                    }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    extractGuideData(
+                        node.opt(keys.next()),
+                        channels, playlists, seenChannels, seenPlaylists
+                    )
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    extractGuideData(
+                        node.opt(i),
+                        channels, playlists, seenChannels, seenPlaylists
+                    )
+                }
+            }
+        }
+    }
+
+    private fun collectGuideChannels(
+        node: Any?,
+        channels: MutableList<SubscribedChannel>,
+        seenChannels: MutableSet<String>
+    ) {
+        when (node) {
+            is JSONObject -> {
+                val entry = node.optJSONObject("guideEntryRenderer")
+                if (entry != null) {
+                    val browse = entry.optJSONObject("navigationEndpoint")
+                        ?.optJSONObject("browseEndpoint")
+                    val browseId = browse?.optString("browseId").orEmpty()
+                    if (browseId.startsWith("UC") && seenChannels.add(browseId)) {
+                        val name = readText(entry.optJSONObject("formattedTitle"))
+                        val canonical = browse?.optString("canonicalBaseUrl").orEmpty()
+                        val handle = if (canonical.startsWith("/@")) canonical.substring(1) else ""
+                        val avatar = readLastThumbnail(
+                            entry.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                        )
+                        val isLive = entry.optJSONObject("badges")
+                            ?.optBoolean("liveBroadcasting", false) == true
+                        val hasNew = entry.optString("presentationStyle")
+                            .contains("NEW_CONTENT", ignoreCase = true)
+                        if (name.isNotBlank()) {
+                            channels.add(
+                                SubscribedChannel(
+                                    channelId = browseId,
+                                    name = name,
+                                    handle = handle,
+                                    avatarUrl = avatar,
+                                    hasNewActivity = hasNew,
+                                    isLive = isLive
+                                )
+                            )
+                        }
+                    }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectGuideChannels(node.opt(keys.next()), channels, seenChannels)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectGuideChannels(node.opt(i), channels, seenChannels)
+                }
+            }
+        }
+    }
+
+    private fun parseShortDetails(videoId: String, root: JSONObject): ShortDetails {
+        val videoDetails = root.optJSONObject("playerResponse")?.optJSONObject("videoDetails")
+        var title = videoDetails?.optString("title").orEmpty()
+        var channelName = videoDetails?.optString("author").orEmpty()
+        var channelHandle = ""
+        var channelAvatarUrl = ""
+        var likeCount = ""
+        var commentCount = ""
+        var isSubscribed = false
+
+        val overlay = root.optJSONObject("overlay")
+            ?.optJSONObject("reelPlayerOverlayRenderer")
+
+        if (overlay != null) {
+            val header = overlay.optJSONObject("reelPlayerHeaderSupportedRenderers")
+                ?.optJSONObject("reelPlayerHeaderRenderer")
+            if (header != null) {
+                readText(header.optJSONObject("reelTitleText")).takeIf { it.isNotBlank() }?.let { title = it }
+                readText(header.optJSONObject("channelTitleText")).takeIf { it.isNotBlank() }?.let { channelName = it }
+                readLastThumbnail(header.optJSONObject("channelThumbnail")?.optJSONArray("thumbnails"))
+                    .takeIf { it.isNotBlank() }?.let { channelAvatarUrl = it }
+                val canon = header.optJSONObject("channelNavigationEndpoint")
+                    ?.optJSONObject("browseEndpoint")
+                    ?.optString("canonicalBaseUrl")
+                    .orEmpty()
+                if (canon.startsWith("/@")) channelHandle = canon.substring(1)
+            }
+
+            // Newer Shorts metapanel channel bar
+            findObjectByKey(overlay, "reelChannelBarViewModel")?.let { bar ->
+                bar.optJSONObject("channelName")?.optString("content")
+                    ?.takeIf { it.isNotBlank() }?.let {
+                        if (it.startsWith("@")) channelHandle = it else channelName = it
+                    }
+                readLastThumbnail(
+                    bar.optJSONObject("avatar")
+                        ?.optJSONObject("avatarViewModel")
+                        ?.optJSONObject("image")
+                        ?.optJSONArray("sources")
+                ).takeIf { it.isNotBlank() }?.let { channelAvatarUrl = it }
+            }
+
+            findObjectByKey(overlay, "shortsVideoTitleViewModel")?.let { tv ->
+                tv.optJSONObject("text")?.optString("content")
+                    ?.takeIf { it.isNotBlank() }?.let { title = it }
+            }
+
+            // Like count
+            val likeBtn = overlay.optJSONObject("likeButton")
+            likeCount = readText(
+                likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountWithLikeText")
+            ).ifBlank {
+                readText(
+                    likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountText")
+                )
+            }.ifBlank {
+                likeBtn?.optJSONObject("likeButtonViewModel")
+                    ?.optJSONObject("toggleButtonViewModel")
+                    ?.optJSONObject("toggleButtonViewModel")
+                    ?.optJSONObject("defaultButtonViewModel")
+                    ?.optJSONObject("buttonViewModel")
+                    ?.optString("title")
+                    .orEmpty()
+            }
+
+            // Comment count
+            val commentBtn = overlay.optJSONObject("viewCommentsButton")
+            commentCount = readText(
+                commentBtn?.optJSONObject("buttonRenderer")?.optJSONObject("text")
+            ).ifBlank {
+                commentBtn?.optJSONObject("buttonViewModel")?.optString("title").orEmpty()
+            }
+
+            // Subscribed state
+            findObjectByKey(overlay, "subscribeButtonRenderer")?.let { sb ->
+                isSubscribed = sb.optBoolean("subscribed", false)
+            }
+            findObjectByKey(overlay, "subscribeButtonViewModel")?.let { sb ->
+                if (sb.has("isSubscribed")) isSubscribed = sb.optBoolean("isSubscribed", false)
+            }
+        }
+
+        val seqCont = root.optString("sequenceContinuation").takeIf { it.isNotBlank() }
+
+        return ShortDetails(
+            videoId = videoId,
+            title = title,
+            channelName = channelName,
+            channelHandle = channelHandle,
+            channelAvatarUrl = channelAvatarUrl,
+            likeCount = likeCount,
+            commentCount = commentCount,
+            isSubscribed = isSubscribed,
+            sequenceContinuation = seqCont
+        )
+    }
+
     private fun walkAll(
         node: Any?,
         videos: MutableList<VideoItem>,
@@ -396,7 +863,7 @@ object InnerTubeClient {
                     return
                 }
 
-                // 1. Shorts (Modern lockup & older reel item)
+                // 1. Shorts
                 node.optJSONObject("shortsLockupViewModel")?.let { obj ->
                     parseShortsLockup(obj)?.let { item ->
                         if (seenShorts.add(item.videoId)) shorts.add(item)
@@ -413,6 +880,7 @@ object InnerTubeClient {
                 // 2. Community Posts
                 val postObj = node.optJSONObject("backstagePostRenderer")
                     ?: node.optJSONObject("sharedPostRenderer")
+                    ?: node.optJSONObject("postRenderer")
                 if (postObj != null) {
                     parseBackstagePost(postObj)?.let { post ->
                         if (seenPosts.add(post.postId)) posts.add(post)
@@ -420,7 +888,7 @@ object InnerTubeClient {
                     return
                 }
 
-                // 3. Channels (Subs row & All Subscriptions)
+                // 3. Channels
                 val channelObj = node.optJSONObject("channelListItemRenderer")
                     ?: node.optJSONObject("channelRenderer")
                     ?: node.optJSONObject("gridChannelRenderer")
@@ -431,7 +899,7 @@ object InnerTubeClient {
                     return
                 }
 
-                // 4. Playlists (Legacy renderers)
+                // 4. Legacy Playlists
                 val playlistObj = node.optJSONObject("gridPlaylistRenderer")
                     ?: node.optJSONObject("compactPlaylistRenderer")
                     ?: node.optJSONObject("playlistRenderer")
@@ -442,7 +910,7 @@ object InnerTubeClient {
                     return
                 }
 
-                // 5. Modern lockupViewModel (Video / Short / Playlist)
+                // 5. Modern lockupViewModel
                 node.optJSONObject("lockupViewModel")?.let { lockup ->
                     when (lockup.optString("contentType")) {
                         "LOCKUP_CONTENT_TYPE_PLAYLIST" -> {
@@ -508,9 +976,18 @@ object InnerTubeClient {
         val title = readText(obj.optJSONObject("title"))
         if (title.isBlank()) return null
 
-        val channel = readText(obj.optJSONObject("ownerText"))
-            .ifBlank { readText(obj.optJSONObject("longBylineText")) }
-            .ifBlank { readText(obj.optJSONObject("shortBylineText")) }
+        val ownerObj = obj.optJSONObject("ownerText")
+            ?: obj.optJSONObject("longBylineText")
+            ?: obj.optJSONObject("shortBylineText")
+        val channel = readText(ownerObj)
+
+        val browseEndpoint = ownerObj?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+        val channelId = browseEndpoint?.optString("browseId").orEmpty()
+        val canonical = browseEndpoint?.optString("canonicalBaseUrl").orEmpty()
+        val realHandle = if (canonical.startsWith("/@")) canonical.substring(1) else ""
 
         val views = readText(obj.optJSONObject("shortViewCountText"))
             .ifBlank { readText(obj.optJSONObject("viewCountText")) }
@@ -529,26 +1006,17 @@ object InnerTubeClient {
 
         val isLive = views.contains("watching", ignoreCase = true) ||
             hasLiveBadge(obj.optJSONArray("badges")) ||
-            obj.optJSONObject("navigationEndpoint")
-                ?.optJSONObject("watchEndpoint")
-                ?.optString("params")
-                .orEmpty()
-                .contains("live", ignoreCase = true)
+            duration.equals("LIVE", ignoreCase = true)
 
         val isShort = obj.optJSONObject("navigationEndpoint")?.has("reelWatchEndpoint") == true ||
             duration.equals("SHORTS", ignoreCase = true)
-
-        val handle = if (channel.isNotBlank() && !channel.startsWith("@")) {
-            "@" + channel.replace(" ", "")
-        } else {
-            channel
-        }
 
         return VideoItem(
             videoId = videoId,
             title = title,
             channelName = channel,
-            channelHandle = handle,
+            channelId = channelId,
+            channelHandle = realHandle,
             channelAvatarUrl = avatarUrl,
             viewCount = views,
             publishedTime = published,
@@ -587,14 +1055,21 @@ object InnerTubeClient {
             }
         }
 
+        val avatarVm = meta.optJSONObject("image")?.optJSONObject("decoratedAvatarViewModel")
         val avatarUrl = readLastThumbnail(
-            meta.optJSONObject("image")
-                ?.optJSONObject("decoratedAvatarViewModel")
-                ?.optJSONObject("avatar")
+            avatarVm?.optJSONObject("avatar")
                 ?.optJSONObject("avatarViewModel")
                 ?.optJSONObject("image")
                 ?.optJSONArray("sources")
         )
+        val avatarBrowse = avatarVm?.optJSONObject("rendererContext")
+            ?.optJSONObject("commandContext")
+            ?.optJSONObject("onTap")
+            ?.optJSONObject("innertubeCommand")
+            ?.optJSONObject("browseEndpoint")
+        val channelId = avatarBrowse?.optString("browseId").orEmpty()
+        val canonical = avatarBrowse?.optString("canonicalBaseUrl").orEmpty()
+        val realHandle = if (canonical.startsWith("/@")) canonical.substring(1) else ""
 
         val badgeText = findBadgeText(obj.optJSONObject("contentImage"))
         val channel = metaParts.getOrElse(0) { "" }
@@ -610,17 +1085,12 @@ object InnerTubeClient {
         val thumbUrl = readLastThumbnail(thumbSources)
             .ifBlank { "https://i.ytimg.com/vi/$videoId/hqdefault.jpg" }
 
-        val handle = if (channel.isNotBlank() && !channel.startsWith("@")) {
-            "@" + channel.replace(" ", "")
-        } else {
-            channel
-        }
-
         return VideoItem(
             videoId = videoId,
             title = title,
             channelName = channel,
-            channelHandle = handle,
+            channelId = channelId,
+            channelHandle = realHandle,
             channelAvatarUrl = avatarUrl,
             viewCount = views,
             publishedTime = published,
@@ -647,8 +1117,8 @@ object InnerTubeClient {
         val overlay = obj.optJSONObject("overlayMetadata")
         val title = overlay?.optJSONObject("primaryText")?.optString("content").orEmpty()
             .ifBlank { obj.optString("accessibilityText").substringBefore(",").trim() }
-            .ifBlank { "Short" }
         val views = overlay?.optJSONObject("secondaryText")?.optString("content").orEmpty()
+        val reelParams = reelEndpoint?.optString("params").orEmpty()
 
         val thumbSources = obj.optJSONObject("thumbnailViewModel")
             ?.optJSONObject("thumbnailViewModel")
@@ -664,35 +1134,39 @@ object InnerTubeClient {
             videoId = videoId,
             title = title,
             channelName = "",
-            channelHandle = "@shorts",
+            channelHandle = "",
             viewCount = views,
             publishedTime = "",
             duration = "",
             thumbnailUrl = thumbUrl,
             isShort = true,
-            likeCount = views.ifBlank { "Like" }
+            reelParams = reelParams
         )
     }
 
     private fun parseReelItem(obj: JSONObject): VideoItem? {
         val videoId = obj.optString("videoId")
         if (videoId.length != 11) return null
-        val title = readText(obj.optJSONObject("headline")).ifBlank { "Short" }
+        val title = readText(obj.optJSONObject("headline"))
         val views = readText(obj.optJSONObject("viewCountText"))
         val thumbUrl = readLastThumbnail(obj.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
             .ifBlank { "https://i.ytimg.com/vi/$videoId/hqdefault.jpg" }
+        val reelParams = obj.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("reelWatchEndpoint")
+            ?.optString("params")
+            .orEmpty()
 
         return VideoItem(
             videoId = videoId,
             title = title,
             channelName = "",
-            channelHandle = "@shorts",
+            channelHandle = "",
             viewCount = views,
             publishedTime = "",
             duration = "",
             thumbnailUrl = thumbUrl,
             isShort = true,
-            likeCount = views.ifBlank { "Like" }
+            reelParams = reelParams
         )
     }
 
@@ -700,12 +1174,16 @@ object InnerTubeClient {
         val postId = obj.optString("postId")
         if (postId.isBlank()) return null
 
-        val authorName = readText(obj.optJSONObject("authorText"))
-        val handle = if (authorName.isNotBlank() && !authorName.startsWith("@")) {
-            "@" + authorName.replace(" ", "")
-        } else {
-            authorName
-        }
+        val authorObj = obj.optJSONObject("authorText")
+        val authorName = readText(authorObj)
+        val canonical = authorObj?.optJSONArray("runs")
+            ?.optJSONObject(0)
+            ?.optJSONObject("navigationEndpoint")
+            ?.optJSONObject("browseEndpoint")
+            ?.optString("canonicalBaseUrl")
+            .orEmpty()
+        val realHandle = if (canonical.startsWith("/@")) canonical.substring(1) else authorName
+
         val avatarUrl = readLastThumbnail(
             obj.optJSONObject("authorThumbnail")?.optJSONArray("thumbnails")
         )
@@ -734,7 +1212,7 @@ object InnerTubeClient {
         return CommunityPost(
             postId = postId,
             authorName = authorName,
-            authorHandle = handle,
+            authorHandle = realHandle,
             authorAvatarUrl = avatarUrl,
             contentText = contentText,
             imageUrl = imageUrl,
@@ -745,26 +1223,24 @@ object InnerTubeClient {
     }
 
     private fun parseChannel(obj: JSONObject): SubscribedChannel? {
+        val browse = obj.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
         val channelId = obj.optString("channelId").ifBlank {
-            obj.optJSONObject("navigationEndpoint")
-                ?.optJSONObject("browseEndpoint")
-                ?.optString("browseId")
-                .orEmpty()
+            browse?.optString("browseId").orEmpty()
         }
         if (channelId.isBlank()) return null
 
         val name = readText(obj.optJSONObject("title")).ifBlank { return null }
-        val rawHandle = readText(obj.optJSONObject("subscriberCountText"))
-            .ifBlank { readText(obj.optJSONObject("shortBylineText")) }
+        val canonical = browse?.optString("canonicalBaseUrl").orEmpty()
+        val subText = readText(obj.optJSONObject("subscriberCountText"))
         val handle = when {
-            rawHandle.startsWith("@") -> rawHandle
-            else -> "@" + name.replace(" ", "")
+            canonical.startsWith("/@") -> canonical.substring(1)
+            subText.startsWith("@") -> subText
+            else -> ""
         }
         val avatarUrl = readLastThumbnail(
             obj.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         )
-        val style = obj.optString("presentationStyle")
-        val hasNew = style.contains("NEW_CONTENT", ignoreCase = true) ||
+        val hasNew = obj.optString("presentationStyle").contains("NEW_CONTENT", ignoreCase = true) ||
             obj.optString("activityDot").isNotBlank()
         val isVerified = obj.optJSONArray("ownerBadges")?.toString()
             ?.contains("VERIFIED", ignoreCase = true) == true
@@ -780,7 +1256,7 @@ object InnerTubeClient {
     }
 
     private fun parsePlaylistLockup(obj: JSONObject): PlaylistItem? {
-        val playlistId = obj.optString("contentId")
+        val playlistId = obj.optString("contentId").removePrefix("VL")
         if (playlistId.isBlank()) return null
 
         val meta = obj.optJSONObject("metadata")
@@ -813,19 +1289,17 @@ object InnerTubeClient {
             ?.optJSONArray("sources")
 
         val thumbUrl = readLastThumbnail(thumbSources)
-        val badgeType = resolvePlaylistBadge(playlistId, title)
-
         return PlaylistItem(
             playlistId = playlistId,
             title = title,
             subtitle = metaParts.joinToString(" • ").ifBlank { "Playlist" },
             thumbnailUrl = thumbUrl,
-            badgeType = badgeType
+            badgeType = resolvePlaylistBadge(playlistId, title)
         )
     }
 
     private fun parseLegacyPlaylist(obj: JSONObject): PlaylistItem? {
-        val playlistId = obj.optString("playlistId")
+        val playlistId = obj.optString("playlistId").removePrefix("VL")
         if (playlistId.isBlank()) return null
 
         val title = readText(obj.optJSONObject("title"))
@@ -1014,6 +1488,29 @@ object InnerTubeClient {
         return null
     }
 
+    private fun findIntByKey(node: Any?, targetKey: String): Int? {
+        when (node) {
+            is JSONObject -> {
+                if (node.has(targetKey)) {
+                    val v = node.optInt(targetKey, -1)
+                    if (v >= 0) return v
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val found = findIntByKey(node.opt(keys.next()), targetKey)
+                    if (found != null) return found
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    val found = findIntByKey(node.opt(i), targetKey)
+                    if (found != null) return found
+                }
+            }
+        }
+        return null
+    }
+
     private fun findAccountProfile(node: Any?): AccountProfile? {
         when (node) {
             is JSONObject -> {
@@ -1066,12 +1563,7 @@ object InnerTubeClient {
     private fun readLastThumbnail(array: JSONArray?): String {
         if (array == null || array.length() == 0) return ""
         val raw = array.optJSONObject(array.length() - 1)?.optString("url").orEmpty()
-        return normalizeUrl(raw)
-    }
-
-    private fun normalizeUrl(url: String): String = when {
-        url.startsWith("//") -> "https:$url"
-        else -> url
+        return if (raw.startsWith("//")) "https:$raw" else raw
     }
 
     private fun readText(obj: JSONObject?): String {
