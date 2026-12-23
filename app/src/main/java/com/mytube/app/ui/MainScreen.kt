@@ -10,32 +10,40 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -73,13 +81,72 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
+    var showLoginScreen by rememberSaveable { mutableStateOf(false) }
+    var showAccountDialog by rememberSaveable { mutableStateOf(false) }
 
-    // Predictive Back Gesture: Search mode එකේ ඉඳන් Back කළාම Home Feed එකට එනවා
-    BackHandler(enabled = isSearchOpen || uiState.activeQuery != null) {
-        isSearchOpen = false
-        searchText = ""
-        if (uiState.activeQuery != null) {
-            viewModel.loadHomeFeed()
+    if (showLoginScreen) {
+        LoginScreen(
+            onLoginSuccess = { session ->
+                showLoginScreen = false
+                viewModel.onLoginCompleted(session)
+            },
+            onClose = { showLoginScreen = false }
+        )
+        return
+    }
+
+    if (showAccountDialog) {
+        val session = uiState.authSession
+        AlertDialog(
+            onDismissRequest = { showAccountDialog = false },
+            title = {
+                Text(
+                    text = session.accountName.ifBlank { "Signed in to YouTube" },
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    if (session.accountHandle.isNotBlank()) {
+                        Text(
+                            text = session.accountHandle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    Text("Your personalized Home, Subscriptions, and Watch History are synced.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAccountDialog = false
+                        viewModel.logout()
+                    }
+                ) {
+                    Text("Sign out", color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccountDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    BackHandler(
+        enabled = isSearchOpen || uiState.activeQuery != null || uiState.activeTab != FeedTab.HOME
+    ) {
+        when {
+            isSearchOpen || uiState.activeQuery != null -> {
+                isSearchOpen = false
+                searchText = ""
+                viewModel.loadTab(uiState.activeTab)
+            }
+            uiState.activeTab != FeedTab.HOME -> {
+                viewModel.selectTab(FeedTab.HOME)
+            }
         }
     }
 
@@ -113,8 +180,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
+                        val headerTitle = uiState.activeQuery
+                            ?: if (uiState.activeTab == FeedTab.HOME) "MyTube" else uiState.activeTab.label
                         Text(
-                            text = uiState.activeQuery ?: "MyTube",
+                            text = headerTitle,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -126,7 +195,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         IconButton(onClick = {
                             isSearchOpen = false
                             searchText = ""
-                            viewModel.loadHomeFeed()
+                            viewModel.loadTab(uiState.activeTab)
                         }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -155,12 +224,81 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         IconButton(onClick = { viewModel.refresh() }) {
                             Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                         }
+                        IconButton(
+                            onClick = {
+                                if (uiState.authSession.isLoggedIn) {
+                                    showAccountDialog = true
+                                } else {
+                                    showLoginScreen = true
+                                }
+                            }
+                        ) {
+                            val avatar = uiState.authSession.avatarUrl
+                            if (uiState.authSession.isLoggedIn && avatar.isNotBlank()) {
+                                AsyncImage(
+                                    model = avatar,
+                                    contentDescription = "Account",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription = "Account",
+                                    tint = if (uiState.authSession.isLoggedIn) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(
+                    selected = uiState.activeTab == FeedTab.HOME && uiState.activeQuery == null,
+                    onClick = {
+                        isSearchOpen = false
+                        viewModel.selectTab(FeedTab.HOME)
+                    },
+                    icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
+                    label = { Text("Home") }
+                )
+                NavigationBarItem(
+                    selected = uiState.activeTab == FeedTab.SUBSCRIPTIONS && uiState.activeQuery == null,
+                    onClick = {
+                        isSearchOpen = false
+                        viewModel.selectTab(FeedTab.SUBSCRIPTIONS)
+                    },
+                    icon = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.List,
+                            contentDescription = "Subscriptions"
+                        )
+                    },
+                    label = { Text("Subscriptions") }
+                )
+                NavigationBarItem(
+                    selected = uiState.activeTab == FeedTab.HISTORY && uiState.activeQuery == null,
+                    onClick = {
+                        isSearchOpen = false
+                        viewModel.selectTab(FeedTab.HISTORY)
+                    },
+                    icon = { Icon(Icons.Default.DateRange, contentDescription = "History") },
+                    label = { Text("History") }
+                )
+            }
         }
     ) { innerPadding ->
-        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val needsSignIn = !uiState.authSession.isLoggedIn &&
+            uiState.activeQuery == null &&
+            (uiState.activeTab == FeedTab.SUBSCRIPTIONS || uiState.activeTab == FeedTab.HISTORY)
 
         Box(
             modifier = Modifier
@@ -168,6 +306,23 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
             when {
+                needsSignIn -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Sign in to view your ${uiState.activeTab.label}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = { showLoginScreen = true }) {
+                            Text("Sign in to YouTube")
+                        }
+                    }
+                }
                 uiState.isLoading -> {
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
@@ -199,7 +354,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         state = listState,
                         contentPadding = PaddingValues(
                             top = 8.dp,
-                            bottom = navBarBottom + 16.dp
+                            bottom = innerPadding.calculateBottomPadding() + 16.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize()
