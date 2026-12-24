@@ -35,7 +35,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log || {
+            echo "::group::Kotlin/Gradle errors"
+            grep -E "^e: |^w: .*never used|error:|FAILURE:|\* What went wrong|Execution failed for task|Caused by:" build.log | head -50 | while IFS= read -r line; do
+              echo "::error::${line:0:700}"
+            done
+            echo "::endgroup::"
+            exit 1
+          }
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4

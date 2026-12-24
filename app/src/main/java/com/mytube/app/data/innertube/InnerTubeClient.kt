@@ -1861,7 +1861,7 @@ object InnerTubeClient {
             for (spec in specs) {
                 var root: JSONObject? = try {
                     postPlayer(buildPlayerPayload(spec, videoId, null), spec.userAgent)
-                } catch (_: Exception) {
+                } catch (ignored: Exception) {
                     null
                 }
 
@@ -1871,7 +1871,7 @@ object InnerTubeClient {
                     if (sts != null) {
                         root = try {
                             postPlayer(buildPlayerPayload(spec, videoId, sts), spec.userAgent)
-                        } catch (_: Exception) {
+                        } catch (ignored: Exception) {
                             root
                         }
                     }

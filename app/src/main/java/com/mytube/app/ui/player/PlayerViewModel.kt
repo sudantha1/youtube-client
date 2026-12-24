@@ -356,7 +356,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }) ?: return iso.substring(0, 10)
             val formatter = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
             formatter.format(date)
-        } catch (_: Exception) {
+        } catch (ignored: Exception) {
             iso.take(10)
         }
     }
