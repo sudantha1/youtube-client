@@ -1,0 +1,4 @@
+
+# CI delivers build output here for agent pickup
+delivered/
+/app-release.apk
