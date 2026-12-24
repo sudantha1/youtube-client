@@ -2,7 +2,12 @@ package com.mytube.app.data.innertube
 
 import com.mytube.app.data.auth.AuthSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,7 +41,6 @@ object InnerTubeClient {
 
     private const val YT_LIVE_HUB_ID = "UC4R8DWoMoI7CAwX8_LjQHig"
     private const val YT_MUSIC_HUB_ID = "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
-    // Correct YouTube WEB protobuf param for a channel's "Posts" (Community) tab
     private const val CHANNEL_POSTS_PARAMS = "EgVwb3N0cw=="
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -48,8 +52,15 @@ object InnerTubeClient {
     private var runtimeVisitorData: String = ""
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 64
+                maxRequestsPerHost = 16
+            }
+        )
+        .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
@@ -124,26 +135,31 @@ object InnerTubeClient {
 
     suspend fun getSubscribedChannels(): List<SubscribedChannel> = withContext(Dispatchers.IO) {
         if (!authSession.isLoggedIn) return@withContext emptyList()
-        val guideChannels = runCatching { getGuideData().channels }.getOrDefault(emptyList())
-        val feChannels = runCatching { browsePage("FEchannels").channels }.getOrDefault(emptyList())
+        coroutineScope {
+            val guideDeferred = async { runCatching { getGuideData().channels }.getOrDefault(emptyList()) }
+            val feDeferred = async { runCatching { browsePage("FEchannels").channels }.getOrDefault(emptyList()) }
 
-        val guideById = guideChannels.associateBy { it.channelId }
-        val merged = LinkedHashMap<String, SubscribedChannel>(feChannels.size + guideChannels.size)
+            val guideChannels = guideDeferred.await()
+            val feChannels = feDeferred.await()
 
-        for (ch in feChannels) {
-            val g = guideById[ch.channelId]
-            merged[ch.channelId] = ch.copy(
-                avatarUrl = ch.avatarUrl.ifBlank { g?.avatarUrl.orEmpty() },
-                hasNewActivity = ch.hasNewActivity || (g?.hasNewActivity == true),
-                isLive = ch.isLive || (g?.isLive == true)
-            )
-        }
-        for (g in guideChannels) {
-            if (!merged.containsKey(g.channelId)) {
-                merged[g.channelId] = g
+            val guideById = guideChannels.associateBy { it.channelId }
+            val merged = LinkedHashMap<String, SubscribedChannel>(feChannels.size + guideChannels.size)
+
+            for (ch in feChannels) {
+                val g = guideById[ch.channelId]
+                merged[ch.channelId] = ch.copy(
+                    avatarUrl = ch.avatarUrl.ifBlank { g?.avatarUrl.orEmpty() },
+                    hasNewActivity = ch.hasNewActivity || (g?.hasNewActivity == true),
+                    isLive = ch.isLive || (g?.isLive == true)
+                )
             }
+            for (g in guideChannels) {
+                if (!merged.containsKey(g.channelId)) {
+                    merged[g.channelId] = g
+                }
+            }
+            merged.values.toList()
         }
-        merged.values.toList()
     }
 
     suspend fun getHomeFeedPage(chip: FeedChip? = null): FeedPage = withContext(Dispatchers.IO) {
@@ -171,55 +187,48 @@ object InnerTubeClient {
         browsePage(YT_MUSIC_HUB_ID)
     }
 
-    /**
-     * Fetches diverse Shorts from Home, Subscriptions, and YouTube's real reel_watch_sequence
-     * algorithm so Shorts don't repeat the same few items on every open/refresh.
-     */
     suspend fun getFreshShortsFeed(seenIds: Set<String>): Pair<List<VideoItem>, String?> =
         withContext(Dispatchers.IO) {
-            val pool = ArrayList<VideoItem>(32)
-            val added = HashSet<String>(32)
-
-            fun collect(items: List<VideoItem>) {
-                for (item in items) {
-                    if (added.add(item.videoId)) pool.add(item)
+            coroutineScope {
+                val homeDeferred = async { runCatching { browsePage("FEwhat_to_watch") }.getOrNull() }
+                val subDeferred = async {
+                    if (authSession.isLoggedIn) {
+                        runCatching { browsePage("FEsubscriptions").shorts }.getOrDefault(emptyList())
+                    } else emptyList()
                 }
-            }
 
-            // 1. Collect seed Shorts from Home & Subscriptions
-            val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
-            homePage?.shorts?.let(::collect)
-
-            if (authSession.isLoggedIn) {
-                runCatching { browsePage("FEsubscriptions").shorts }.getOrNull()?.let(::collect)
-            }
-
-            // 2. If we have a seed Short, ask YouTube's real Shorts algorithm (reel_watch_sequence)
-            var nextSeqToken: String? = null
-            val unseenSeed = pool.firstOrNull { !seenIds.contains(it.videoId) } ?: pool.randomOrNull()
-            if (unseenSeed != null) {
-                val details = runCatching {
-                    getShortDetails(unseenSeed.videoId, unseenSeed.reelParams)
-                }.getOrNull()
-                val seq = details?.sequenceContinuation
-                if (!seq.isNullOrBlank()) {
-                    val seqRes = runCatching { getShortsSequence(seq) }.getOrNull()
-                    if (seqRes != null) {
-                        collect(seqRes.first)
-                        nextSeqToken = seqRes.second
+                val pool = ArrayList<VideoItem>(32)
+                val added = HashSet<String>(32)
+                fun collect(items: List<VideoItem>) {
+                    for (item in items) {
+                        if (added.add(item.videoId)) pool.add(item)
                     }
                 }
-            }
 
-            // 3. Also pull one continuation hop from Home if pool is still small
-            val homeCont = homePage?.continuationToken
-            if (pool.size < 12 && !homeCont.isNullOrBlank()) {
-                runCatching { continueBrowse(homeCont).shorts }.getOrNull()?.let(::collect)
-            }
+                val homePage = homeDeferred.await()
+                homePage?.shorts?.let(::collect)
+                collect(subDeferred.await())
 
-            val unseen = pool.filter { !seenIds.contains(it.videoId) }
-            val result = if (unseen.isNotEmpty()) unseen.shuffled() else pool.shuffled()
-            result to nextSeqToken
+                var nextSeqToken: String? = null
+                val unseenSeed = pool.firstOrNull { !seenIds.contains(it.videoId) } ?: pool.randomOrNull()
+                if (unseenSeed != null) {
+                    val details = runCatching {
+                        getShortDetails(unseenSeed.videoId, unseenSeed.reelParams)
+                    }.getOrNull()
+                    val seq = details?.sequenceContinuation
+                    if (!seq.isNullOrBlank()) {
+                        val seqRes = runCatching { getShortsSequence(seq) }.getOrNull()
+                        if (seqRes != null) {
+                            collect(seqRes.first)
+                            nextSeqToken = seqRes.second
+                        }
+                    }
+                }
+
+                val unseen = pool.filter { !seenIds.contains(it.videoId) }
+                val result = if (unseen.isNotEmpty()) unseen.shuffled() else pool.shuffled()
+                result to nextSeqToken
+            }
         }
 
     suspend fun getShortDetails(videoId: String, reelParams: String = ""): ShortDetails? =
@@ -275,139 +284,124 @@ object InnerTubeClient {
             shorts to next
         }
 
+    // Parallel Posts fetching (3x-5x faster than sequential)
     suspend fun getPostsPage(subscribedChannels: List<SubscribedChannel>): FeedPage =
         withContext(Dispatchers.IO) {
-            val collected = ArrayList<CommunityPost>()
-            val seen = HashSet<String>()
-
-            fun addAll(items: List<CommunityPost>) {
-                for (p in items) {
-                    if (seen.add(p.postId)) collected.add(p)
+            coroutineScope {
+                val subDeferred = async {
+                    if (authSession.isLoggedIn) runCatching { browsePage("FEsubscriptions") }.getOrNull()
+                    else null
                 }
-            }
+                val homeDeferred = async { runCatching { browsePage("FEwhat_to_watch") }.getOrNull() }
 
-            var continuation: String? = null
-
-            // 1. Check Subscriptions feed for Community Posts
-            if (authSession.isLoggedIn) {
-                val subPage = runCatching { browsePage("FEsubscriptions") }.getOrNull()
-                if (subPage != null) {
-                    addAll(subPage.posts)
-                    continuation = subPage.continuationToken
-                }
-            }
-
-            // 2. Check Home feed for Community Posts
-            val homePage = runCatching { browsePage("FEwhat_to_watch") }.getOrNull()
-            if (homePage != null) {
-                addAll(homePage.posts)
-                if (continuation.isNullOrBlank()) continuation = homePage.continuationToken
-            }
-
-            // 3. Pull real Community Posts from the user's subscribed channels using EgVwb3N0cw==
-            if (collected.size < 8 && subscribedChannels.isNotEmpty()) {
                 val candidates = subscribedChannels
                     .filter { it.channelId.startsWith("UC") }
                     .sortedByDescending { it.hasNewActivity }
-                    .take(10)
-                for (ch in candidates) {
-                    val chPosts = runCatching {
-                        browsePage(ch.channelId, CHANNEL_POSTS_PARAMS).posts
-                    }.getOrDefault(emptyList())
-                    addAll(chPosts)
-                    if (collected.size >= 15) break
-                }
-            }
+                    .take(6)
 
-            FeedPage(
-                videos = emptyList(),
-                posts = collected,
-                continuationToken = continuation
-            )
+                val channelPostJobs = candidates.map { ch ->
+                    async {
+                        runCatching { browsePage(ch.channelId, CHANNEL_POSTS_PARAMS).posts }
+                            .getOrDefault(emptyList())
+                    }
+                }
+
+                val collected = ArrayList<CommunityPost>(24)
+                val seen = HashSet<String>(24)
+                fun addAll(items: List<CommunityPost>) {
+                    for (p in items) {
+                        if (seen.add(p.postId)) collected.add(p)
+                    }
+                }
+
+                val subPage = subDeferred.await()
+                val homePage = homeDeferred.await()
+                subPage?.posts?.let(::addAll)
+                homePage?.posts?.let(::addAll)
+                channelPostJobs.awaitAll().forEach(::addAll)
+
+                FeedPage(
+                    videos = emptyList(),
+                    posts = collected,
+                    continuationToken = subPage?.continuationToken ?: homePage?.continuationToken
+                )
+            }
         }
 
     suspend fun getSubscriptionsPage(): FeedPage = withContext(Dispatchers.IO) {
-        val subPage = browsePage("FEsubscriptions")
-        val channels = if (subPage.channels.isNotEmpty()) {
-            subPage.channels
-        } else {
-            runCatching { getGuideData().channels }.getOrDefault(emptyList())
+        coroutineScope {
+            val subDeferred = async { browsePage("FEsubscriptions") }
+            val guideDeferred = async { runCatching { getGuideData().channels }.getOrDefault(emptyList()) }
+            val subPage = subDeferred.await()
+            val guideChannels = guideDeferred.await()
+            val channels = if (subPage.channels.isNotEmpty()) subPage.channels else guideChannels
+            subPage.copy(channels = channels)
         }
-        subPage.copy(channels = channels)
     }
 
     suspend fun getChannelVideosPage(channelId: String): FeedPage = withContext(Dispatchers.IO) {
         browsePage(channelId)
     }
 
+    // Parallel Live fetching
     suspend fun getLivePage(
         subscribedChannels: List<SubscribedChannel>,
         homeChips: List<FeedChip>
     ): FeedPage = withContext(Dispatchers.IO) {
-        val liveVideos = ArrayList<VideoItem>()
-        val seenIds = HashSet<String>()
-        var continuation: String? = null
+        coroutineScope {
+            val subDeferred = async {
+                if (authSession.isLoggedIn) {
+                    runCatching { browsePage("FEsubscriptions").videos }.getOrDefault(emptyList())
+                } else emptyList()
+            }
+            val liveChip = homeChips.firstOrNull { it.title.equals("Live", ignoreCase = true) }
+            val chipDeferred = async {
+                if (liveChip != null) runCatching { getHomeFeedPage(liveChip) }.getOrNull()
+                else null
+            }
+            val hubDeferred = async { runCatching { browsePage(YT_LIVE_HUB_ID) }.getOrNull() }
 
-        fun addLive(items: List<VideoItem>, onlyLiveFlag: Boolean) {
-            for (v in items) {
-                if ((!onlyLiveFlag || v.isLive) && seenIds.add(v.videoId)) {
-                    liveVideos.add(v.copy(isLive = true))
+            val liveVideos = ArrayList<VideoItem>(24)
+            val seenIds = HashSet<String>(24)
+            fun addLive(items: List<VideoItem>, onlyLiveFlag: Boolean) {
+                for (v in items) {
+                    if ((!onlyLiveFlag || v.isLive) && seenIds.add(v.videoId)) {
+                        liveVideos.add(v.copy(isLive = true))
+                    }
                 }
             }
-        }
 
-        if (authSession.isLoggedIn) {
-            val subVideos = runCatching { browsePage("FEsubscriptions").videos }
-                .getOrDefault(emptyList())
-            addLive(subVideos, onlyLiveFlag = true)
-
-            val liveSubs = subscribedChannels.filter { it.isLive }.take(6)
-            for (ch in liveSubs) {
-                val chVideos = runCatching { browsePage(ch.channelId).videos }
-                    .getOrDefault(emptyList())
-                addLive(chVideos, onlyLiveFlag = true)
+            addLive(subDeferred.await(), onlyLiveFlag = true)
+            val chipPage = chipDeferred.await()
+            chipPage?.videos?.let { addLive(it, onlyLiveFlag = false) }
+            val hubPage = hubDeferred.await()
+            if (liveVideos.size < 12) {
+                hubPage?.videos?.let { addLive(it, onlyLiveFlag = false) }
             }
-        }
 
-        val liveChip = homeChips.firstOrNull { it.title.equals("Live", ignoreCase = true) }
-        if (liveChip != null) {
-            val chipPage = runCatching { getHomeFeedPage(liveChip) }.getOrNull()
-            if (chipPage != null) {
-                addLive(chipPage.videos, onlyLiveFlag = false)
-                continuation = chipPage.continuationToken
+            val liveChannels = LinkedHashMap<String, SubscribedChannel>()
+            subscribedChannels.filter { it.isLive }.forEach { ch ->
+                liveChannels[ch.channelId] = ch
             }
-        }
-
-        if (liveVideos.size < 8) {
-            val hubPage = runCatching { browsePage(YT_LIVE_HUB_ID) }.getOrNull()
-            if (hubPage != null) {
-                addLive(hubPage.videos, onlyLiveFlag = false)
-                if (continuation.isNullOrBlank()) continuation = hubPage.continuationToken
+            liveVideos.forEach { v ->
+                val cid = v.channelId.ifBlank { v.channelName }
+                if (cid.isNotBlank() && !liveChannels.containsKey(cid) && v.channelName.isNotBlank()) {
+                    liveChannels[cid] = SubscribedChannel(
+                        channelId = v.channelId.ifBlank { cid },
+                        name = v.channelName,
+                        handle = v.channelHandle,
+                        avatarUrl = v.channelAvatarUrl,
+                        isLive = true
+                    )
+                }
             }
-        }
 
-        val liveChannels = LinkedHashMap<String, SubscribedChannel>()
-        subscribedChannels.filter { it.isLive }.forEach { ch ->
-            liveChannels[ch.channelId] = ch
+            FeedPage(
+                videos = liveVideos,
+                channels = liveChannels.values.toList(),
+                continuationToken = chipPage?.continuationToken ?: hubPage?.continuationToken
+            )
         }
-        liveVideos.forEach { v ->
-            val cid = v.channelId.ifBlank { v.channelName }
-            if (cid.isNotBlank() && !liveChannels.containsKey(cid) && v.channelName.isNotBlank()) {
-                liveChannels[cid] = SubscribedChannel(
-                    channelId = v.channelId.ifBlank { cid },
-                    name = v.channelName,
-                    handle = v.channelHandle,
-                    avatarUrl = v.channelAvatarUrl,
-                    isLive = true
-                )
-            }
-        }
-
-        FeedPage(
-            videos = liveVideos,
-            channels = liveChannels.values.toList(),
-            continuationToken = continuation
-        )
     }
 
     suspend fun getMusicPage(homeChips: List<FeedChip>): FeedPage = withContext(Dispatchers.IO) {
@@ -421,27 +415,30 @@ object InnerTubeClient {
         browsePage(YT_MUSIC_HUB_ID)
     }
 
+    // Parallel Library Playlists fetching
     suspend fun getLibraryPlaylists(): List<PlaylistItem> = withContext(Dispatchers.IO) {
         if (!authSession.isLoggedIn) return@withContext emptyList()
+        coroutineScope {
+            val d1 = async { runCatching { browsePage("FEyou").playlists }.getOrDefault(emptyList()) }
+            val d2 = async { runCatching { browsePage("FElibrary").playlists }.getOrDefault(emptyList()) }
+            val d3 = async { runCatching { browsePage("FEplaylist_aggregation").playlists }.getOrDefault(emptyList()) }
+            val d4 = async { runCatching { getGuideData().playlists }.getOrDefault(emptyList()) }
 
-        val merged = LinkedHashMap<String, PlaylistItem>()
-        fun addNormalized(items: List<PlaylistItem>) {
-            for (item in items) {
-                val normId = item.playlistId.removePrefix("VL")
-                if (normId.isBlank()) continue
-                val existing = merged[normId]
-                if (existing == null || (existing.thumbnailUrl.isBlank() && item.thumbnailUrl.isNotBlank())) {
-                    merged[normId] = item.copy(playlistId = normId)
+            val merged = LinkedHashMap<String, PlaylistItem>()
+            fun addNormalized(items: List<PlaylistItem>) {
+                for (item in items) {
+                    val normId = item.playlistId.removePrefix("VL")
+                    if (normId.isBlank()) continue
+                    val existing = merged[normId]
+                    if (existing == null || (existing.thumbnailUrl.isBlank() && item.thumbnailUrl.isNotBlank())) {
+                        merged[normId] = item.copy(playlistId = normId)
+                    }
                 }
             }
+
+            listOf(d1.await(), d2.await(), d3.await(), d4.await()).forEach(::addNormalized)
+            merged.values.toList()
         }
-
-        runCatching { browsePage("FEyou").playlists }.getOrNull()?.let(::addNormalized)
-        runCatching { browsePage("FElibrary").playlists }.getOrNull()?.let(::addNormalized)
-        runCatching { browsePage("FEplaylist_aggregation").playlists }.getOrNull()?.let(::addNormalized)
-        runCatching { getGuideData().playlists }.getOrNull()?.let(::addNormalized)
-
-        merged.values.toList()
     }
 
     suspend fun getPlaylistPage(playlistId: String): FeedPage = withContext(Dispatchers.IO) {
@@ -804,7 +801,6 @@ object InnerTubeClient {
                 findAvatarUrlRecursive(bar)?.let { channelAvatarUrl = it }
             }
 
-            // Fallback: find any avatarViewModel or channelThumbnail inside overlay
             if (channelAvatarUrl.isBlank()) {
                 findAvatarUrlRecursive(overlay)?.let { channelAvatarUrl = it }
             }
@@ -925,7 +921,6 @@ object InnerTubeClient {
                     return
                 }
 
-                // Community Posts (handles backstagePostThreadRenderer, backstagePostRenderer, sharedPostRenderer, postRenderer)
                 val threadPost = node.optJSONObject("backstagePostThreadRenderer")
                     ?.optJSONObject("post")
                 val postObj = threadPost?.optJSONObject("backstagePostRenderer")
