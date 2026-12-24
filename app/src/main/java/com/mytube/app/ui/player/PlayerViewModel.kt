@@ -38,8 +38,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.source.DashMediaSource
-import androidx.media3.exoplayer.source.HlsMediaSource
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -415,21 +415,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun buildMediaItem(url: String): MediaItem {
         val builder = MediaItem.Builder().setUri(url)
-        val captionCode = _state.value.selectedCaption
-        val track = currentCaptions.firstOrNull { it.languageCode == captionCode }
-        if (track != null) {
-            builder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(withVtt(track.baseUrl)))
-                        .setMimeType(MimeTypes.TEXT_VTT)
-                        .setLanguage(track.languageCode)
-                        .setLabel(track.name)
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build()
-                )
-            )
+        val subs = buildSubtitles()
+        if (subs.isNotEmpty()) {
+            builder.setSubtitleConfigurations(subs)
         }
         return builder.build()
+    }
+
+    private fun buildSubtitles(): List<MediaItem.SubtitleConfiguration> {
+        val captionCode = _state.value.selectedCaption
+        val track = currentCaptions.firstOrNull { it.languageCode == captionCode }
+            ?: return emptyList()
+        return listOf(
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(withVtt(track.baseUrl)))
+                .setMimeType(MimeTypes.TEXT_VTT)
+                .setLanguage(track.languageCode)
+                .setLabel(track.name)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build()
+        )
     }
 
     private fun updateTrackSelectorParams() {
@@ -502,8 +506,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             else -> ProgressiveMediaSource.Factory(httpFactory).createMediaSource(plainItem)
         }
 
-        // Attach caption tracks (subtitle configs live on the full MediaItem)
-        val subs = buildMediaItem(url).subtitleConfigurations
+        // Attach caption tracks when one is selected
+        val subs = buildSubtitles()
         val source: MediaSource = if (subs.isEmpty()) {
             base
         } else {
