@@ -1302,7 +1302,10 @@ private fun DetailsContent(
 }
 
 @Composable
-private fun StatColumn(value: String, label: String) {
+private fun androidx.compose.foundation.layout.RowScope.StatColumn(
+    value: String,
+    label: String
+) {
     Column(
         modifier = Modifier.weight(1f),
         horizontalAlignment = Alignment.CenterHorizontally

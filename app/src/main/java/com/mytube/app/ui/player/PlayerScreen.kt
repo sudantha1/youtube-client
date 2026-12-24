@@ -235,7 +235,6 @@ fun PlayerScreen(
                         PlayerView(ctx).apply {
                             useController = false
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            surfaceType = PlayerView.SURFACE_TYPE_TEXTURE_VIEW
                             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                             player = vm.player
                         }
@@ -425,7 +424,7 @@ fun PlayerScreen(
                 // -----------------------------------------------------------
                 // Custom YouTube-style controls
                 // -----------------------------------------------------------
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = controlsVisible && !state.isLocked &&
                         state.error == null && state.playbackError == null,
                     enter = fadeIn(),
@@ -769,7 +768,7 @@ fun PlayerScreen(
                     }
 
                     // Details sheet slides over the content area
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showDetails,
                         enter = slideInVertically(initialOffsetY = { it }),
                         exit = slideOutVertically(targetOffsetY = { it })
