@@ -172,10 +172,10 @@ fun PlayerSettingsSheet(
             SheetRow(
                 icon = AppIcons.Sliders,
                 title = "Quality",
-                trailingText = if (state.selectedQuality.height == 0) {
-                    state.autoQualityLabel
-                } else {
-                    state.selectedQuality.label
+                subtitle = "Select 144p up to 4K Ultra HD or Audio only",
+                trailingText = when {
+                    state.selectedQuality.isAuto -> state.autoQualityLabel
+                    else -> state.selectedQuality.label
                 },
                 onClick = onOpenQuality
             )
@@ -183,7 +183,7 @@ fun PlayerSettingsSheet(
                 icon = AppIcons.Gauge,
                 title = "Playback speed",
                 trailingText = if (state.playbackSpeed == 1f) {
-                    "1x"
+                    "Normal"
                 } else {
                     "${state.playbackSpeed}x"
                 },
@@ -194,8 +194,26 @@ fun PlayerSettingsSheet(
                 title = "Captions",
                 trailingText = state.selectedCaption?.let { code ->
                     state.captions.firstOrNull { it.languageCode == code }?.name
-                },
+                } ?: "Off",
                 onClick = onOpenCaptions
+            )
+            SheetToggleRow(
+                icon = AppIcons.Headphones,
+                title = "Background play & notification",
+                checked = state.backgroundPlayEnabled,
+                onToggle = {
+                    com.mytube.app.player.PlaybackController.toggleBackgroundPlay()
+                    onMessage(
+                        if (!state.backgroundPlayEnabled) "Background playback enabled"
+                        else "Background playback paused when minimized"
+                    )
+                }
+            )
+            SheetToggleRow(
+                icon = AppIcons.SkipNext,
+                title = "Autoplay next video",
+                checked = state.autoplayNext,
+                onToggle = { com.mytube.app.player.PlaybackController.toggleAutoplayNext() }
             )
             SheetRow(
                 icon = AppIcons.Lock,
@@ -204,24 +222,15 @@ fun PlayerSettingsSheet(
                 onClick = onLock
             )
             SheetRow(
-                icon = AppIcons.Headphones,
-                title = "On-the-go",
-                subtitle = "Premium",
-                onClick = { onMessage("On-the-go is a YouTube Premium feature") }
-            )
-            SheetRow(
                 icon = AppIcons.Settings,
-                title = "More",
+                title = "Additional settings",
+                subtitle = "Loop, Ambient mode, Sleep timer, Stable volume",
                 onClick = onOpenMore
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// More sheet (screenshot 5)
-// ---------------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,10 +285,10 @@ fun PlayerMoreSheet(
                 color = Color(0xFF3A3A3A)
             )
             SheetRow(
-                icon = AppIcons.HelpCircle,
-                title = "Help & feedback",
+                icon = AppIcons.ArrowBack,
+                title = "Back to settings",
                 showChevron = false,
-                onClick = { onMessage("Help & feedback") }
+                onClick = onBack
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -329,10 +338,6 @@ private fun SheetToggleRow(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Quality / Speed / Captions / Sleep submenus
-// ---------------------------------------------------------------------------
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QualitySheet(
@@ -345,27 +350,108 @@ fun QualitySheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SheetBg
     ) {
-        Column(modifier = Modifier.navigationBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             SheetHandle()
-            SheetTitle("Quality")
-            state.qualityOptions.forEach { option ->
-                SheetRow(
-                    icon = if (state.selectedQuality.height == option.height) {
-                        AppIcons.Check
-                    } else {
-                        AppIcons.PlaySquare
-                    },
-                    title = if (option.height == 0) {
-                        state.autoQualityLabel
-                    } else {
-                        option.label
-                    },
-                    showChevron = false,
-                    showCheck = state.selectedQuality.height == option.height,
-                    onClick = { onSelect(option) }
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Quality for current video",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val activeLabel = when {
+                        state.selectedQuality.isAudioOnly -> "Audio only"
+                        state.activeResolutionHeight > 0 -> "${state.activeResolutionHeight}p"
+                        else -> state.autoQualityLabel
+                    }
+                    Text(
+                        text = "Current stream: $activeLabel",
+                        color = TextMuted,
+                        fontSize = 12.5.sp
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+
+            state.qualityOptions.forEach { option ->
+                val isSelected = state.selectedQuality.height == option.height
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(option) }
+                        .background(if (isSelected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                        .padding(horizontal = 20.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = "Selected",
+                                tint = AccentRed,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (option.isAudioOnly) AppIcons.Headphones else AppIcons.PlaySquare,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (option.isAuto) state.autoQualityLabel else option.label,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (option.badge.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(
+                                            if (option.height >= 1080) AccentRed.copy(alpha = 0.22f)
+                                            else PillBg
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = option.badge,
+                                        color = if (option.height >= 1080) Color(0xFFFF6B81) else Color(0xFFE0E0E0),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        if (option.subtitle.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = option.subtitle,
+                                color = TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }

@@ -148,6 +148,8 @@ fun BellWithBadge(
 @Composable
 fun MainTopBar(
     unseenNotificationCount: Int,
+    isPlayingInBackground: Boolean = false,
+    onPlayingPillClick: () -> Unit = {},
     onOpenSearch: () -> Unit,
     onBellClick: () -> Unit
 ) {
@@ -157,13 +159,41 @@ fun MainTopBar(
             .background(BgDark)
             .statusBarsPadding()
             .height(52.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         YouTubeBrandLogo(label = "MyTube")
         Spacer(modifier = Modifier.weight(1f))
+
+        if (isPlayingInBackground) {
+            Row(
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(AccentRed.copy(alpha = 0.18f))
+                    .border(0.8.dp, AccentRed.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .clickable(onClick = onPlayingPillClick)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = AppIcons.Headphones,
+                    contentDescription = "Now playing",
+                    tint = AccentRed,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Playing",
+                    color = Color.White,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         BellWithBadge(unseenCount = unseenNotificationCount, onClick = onBellClick)
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(2.dp))
         IconButton(onClick = onOpenSearch) {
             Icon(
                 imageVector = AppIcons.Search,
@@ -185,41 +215,25 @@ fun TopPillStrip(
         modifier = Modifier
             .fillMaxWidth()
             .background(BgDark),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        item(key = "plus_btn") {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onPlusClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = AppIcons.Plus,
-                    contentDescription = "Topics",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
         items(items = TopPill.entries, key = { it.name }) { pill ->
             val isSelected = selectedPill == pill
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (isSelected) PillBg else Color.Transparent)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSelected) Color.White else PillBg)
                     .clickable { onSelectPill(pill) }
-                    .padding(horizontal = 15.dp, vertical = 7.dp),
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = pill.label,
-                    color = if (isSelected) Color.White else Color(0xFFD9D9D9),
-                    fontSize = 15.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isSelected) Color.Black else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1
                 )
             }
@@ -231,6 +245,7 @@ fun TopPillStrip(
 fun TopicChipsRow(
     chips: List<FeedChip>,
     selectedChipTitle: String?,
+    onExploreClick: (() -> Unit)? = null,
     onSelectChip: (FeedChip) -> Unit
 ) {
     if (chips.isEmpty()) return
@@ -238,23 +253,47 @@ fun TopicChipsRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(BgDark),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onExploreClick != null) {
+            item(key = "explore_compass") {
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(PillBg)
+                        .clickable(onClick = onExploreClick)
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Sliders,
+                        contentDescription = "Explore sections",
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+        }
         items(items = chips, key = { it.title }) { chip ->
-            val selected = selectedChipTitle == chip.title
+            val selected = selectedChipTitle == chip.title ||
+                (selectedChipTitle == null && chip.title.equals("All", ignoreCase = true))
             Box(
                 modifier = Modifier
+                    .height(32.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (selected) Color.White else PillBg)
                     .clickable { onSelectChip(chip) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 13.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = chip.title,
                     color = if (selected) Color.Black else Color.White,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1
                 )
             }
@@ -268,7 +307,7 @@ fun ModernBottomNavBar(
     avatarUrl: String,
     isLoggedIn: Boolean,
     onSelectTab: (BottomTab) -> Unit,
-    onCreateClick: () -> Unit
+    onCreateClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -276,65 +315,46 @@ fun ModernBottomNavBar(
             .background(BgDark)
             .navigationBarsPadding()
     ) {
-        HorizontalDivider(color = Color(0xFF1F1F1F), thickness = 0.5.dp)
+        HorizontalDivider(color = Color(0xFF222222), thickness = 0.6.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(56.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            BottomNavItem(
+                label = "Home",
+                selected = selectedTab == BottomTab.HOME,
+                icon = if (selectedTab == BottomTab.HOME) AppIcons.HomeFilled else AppIcons.HomeOutline,
+                onClick = { onSelectTab(BottomTab.HOME) },
+                modifier = Modifier.weight(1f)
+            )
+            BottomNavItem(
+                label = "Shorts",
+                selected = selectedTab == BottomTab.SHORTS,
+                icon = if (selectedTab == BottomTab.SHORTS) AppIcons.ShortsFilled else AppIcons.ShortsOutline,
+                onClick = { onSelectTab(BottomTab.SHORTS) },
+                modifier = Modifier.weight(1f)
+            )
+            BottomNavItem(
+                label = "Subscriptions",
+                selected = selectedTab == BottomTab.SUBSCRIPTIONS,
+                icon = AppIcons.PlaySquare,
+                onClick = { onSelectTab(BottomTab.SUBSCRIPTIONS) },
+                modifier = Modifier.weight(1f)
+            )
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp)
-                    .clickable { onSelectTab(BottomTab.HOME) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (selectedTab == BottomTab.HOME) AppIcons.HomeFilled else AppIcons.HomeOutline,
-                    contentDescription = "Home",
-                    tint = Color.White,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
-                    .clickable { onSelectTab(BottomTab.SHORTS) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (selectedTab == BottomTab.SHORTS) AppIcons.ShortsFilled else AppIcons.ShortsOutline,
-                    contentDescription = "Shorts",
-                    tint = Color.White,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
-                    .clickable(onClick = onCreateClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = AppIcons.PlusCircle,
-                    contentDescription = "Quick Actions",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
+                    .height(54.dp)
                     .clickable { onSelectTab(BottomTab.YOU) },
-                contentAlignment = Alignment.Center
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                val ringModifier = if (selectedTab == BottomTab.YOU) {
-                    Modifier.border(1.8.dp, Color.White, CircleShape).padding(2.dp)
+                val isYou = selectedTab == BottomTab.YOU
+                val ringModifier = if (isYou) {
+                    Modifier.border(1.6.dp, Color.White, CircleShape).padding(1.8.dp)
                 } else {
                     Modifier
                 }
@@ -344,7 +364,7 @@ fun ModernBottomNavBar(
                         contentDescription = "You",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(24.dp)
                             .then(ringModifier)
                             .clip(CircleShape)
                     )
@@ -352,59 +372,127 @@ fun ModernBottomNavBar(
                     Icon(
                         imageVector = AppIcons.AccountCircle,
                         contentDescription = "You",
-                        tint = if (selectedTab == BottomTab.YOU) Color.White else TextMuted,
-                        modifier = Modifier.size(26.dp)
+                        tint = if (isYou) Color.White else TextMuted,
+                        modifier = Modifier.size(23.dp)
                     )
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "You",
+                    color = if (isYou) Color.White else TextMuted,
+                    fontSize = 10.5.sp,
+                    fontWeight = if (isYou) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1
+                )
             }
         }
     }
 }
 
 @Composable
-fun ShortsPairCard(
-    left: VideoItem,
-    right: VideoItem?,
+private fun BottomNavItem(
+    label: String,
+    selected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .height(54.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (selected) Color.White else TextMuted,
+            modifier = Modifier.size(23.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            color = if (selected) Color.White else TextMuted,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun ShortsShelfRow(
+    shorts: List<VideoItem>,
     onShortClick: (VideoItem) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    if (shorts.isEmpty()) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
     ) {
-        HomeShortTile(
-            item = left,
-            onClick = { onShortClick(left) },
-            modifier = Modifier.weight(1f)
-        )
-        if (right != null) {
-            HomeShortTile(
-                item = right,
-                onClick = { onShortClick(right) },
-                modifier = Modifier.weight(1f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(AccentRed),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.ShortsFilled,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Shorts",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
             )
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(items = shorts, key = { it.videoId }) { shortItem ->
+                HomeShortShelfCard(
+                    item = shortItem,
+                    onClick = { onShortClick(shortItem) }
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun HomeShortTile(
+private fun HomeShortShelfCard(
     item: VideoItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val request = remember(item.thumbnailUrl) {
+    val request = remember(item.highResThumbnailUrl) {
         ImageRequest.Builder(context)
-            .data(item.thumbnailUrl)
+            .data(item.highResThumbnailUrl)
             .crossfade(true)
             .build()
     }
 
     Box(
-        modifier = modifier
-            .aspectRatio(0.67f)
+        modifier = Modifier
+            .width(154.dp)
+            .aspectRatio(9f / 15.2f)
+            .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF1A1A1A))
             .clickable(onClick = onClick)
     ) {
@@ -419,51 +507,66 @@ private fun HomeShortTile(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.25f),
-                        0.22f to Color.Transparent,
-                        0.58f to Color.Transparent,
-                        1.0f to Color.Black.copy(alpha = 0.78f)
+                        0.0f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = 0.85f)
                     )
                 )
         )
-        Icon(
-            imageVector = AppIcons.MoreHoriz,
-            contentDescription = "More",
-            tint = Color.White,
+        Column(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .size(20.dp)
-        )
-        if (item.title.isNotBlank()) {
-            Text(
-                text = item.title,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 18.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
-            )
+                .align(Alignment.BottomStart)
+                .padding(10.dp)
+        ) {
+            if (item.title.isNotBlank()) {
+                Text(
+                    text = item.title,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (item.viewCount.isNotBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = item.viewCount,
+                    color = Color(0xFFD6D6D6),
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
+            }
         }
     }
+}
+
+@Composable
+fun ShortsPairCard(
+    left: VideoItem,
+    right: VideoItem?,
+    onShortClick: (VideoItem) -> Unit
+) {
+    ShortsShelfRow(
+        shorts = listOfNotNull(left, right),
+        onShortClick = onShortClick
+    )
 }
 
 @Composable
 fun ModernVideoCard(
     video: VideoItem,
     isMusicStyle: Boolean = false,
+    watchedProgress: Float = 0f,
     onClick: () -> Unit,
-    // Optional ⋯ overflow handler — receives this card's video
     onOverflowClick: ((VideoItem) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val imageRequest = remember(video.thumbnailUrl) {
+    val thumbUrl = video.highResThumbnailUrl
+    val imageRequest = remember(thumbUrl) {
         ImageRequest.Builder(context)
-            .data(video.thumbnailUrl)
+            .data(thumbUrl)
             .crossfade(true)
             .build()
     }
@@ -473,11 +576,15 @@ fun ModernVideoCard(
             .fillMaxWidth()
             .background(BgDark)
             .clickable(onClick = onClick)
+            .padding(bottom = 6.dp)
     ) {
+        // Modern YouTube 2026 Rounded Edge-Inset 16:9 Thumbnail
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 10.dp)
                 .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFF1A1A1A))
         ) {
             AsyncImage(
@@ -492,9 +599,9 @@ fun ModernVideoCard(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(10.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(AccentRed.copy(alpha = 0.92f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AccentRed.copy(alpha = 0.94f))
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -503,11 +610,11 @@ fun ModernVideoCard(
                             tint = Color.White,
                             modifier = Modifier.size(12.dp)
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "LIVE",
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -517,9 +624,9 @@ fun ModernVideoCard(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(10.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.78f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.80f))
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isMusicStyle) {
@@ -527,143 +634,117 @@ fun ModernVideoCard(
                                 imageVector = AppIcons.MusicNote,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                             Spacer(modifier = Modifier.width(3.dp))
                         }
                         Text(
                             text = video.duration,
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text = video.title,
-                color = Color.White,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 20.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(contentAlignment = Alignment.BottomCenter) {
-                    if (video.channelAvatarUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = video.channelAvatarUrl,
-                            contentDescription = video.channelName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .then(
-                                    if (video.isLive) {
-                                        Modifier.border(1.5.dp, AccentRed, CircleShape).padding(2.dp)
-                                    } else Modifier
-                                )
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF2D2D2D)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = video.channelName.take(1).uppercase().ifBlank { "?" },
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
-                    }
-                    if (video.isLive) {
-                        Text(
-                            text = "LIVE",
-                            color = Color.White,
-                            fontSize = 7.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .offset(y = 3.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(AccentRed)
-                                .padding(horizontal = 3.dp)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    if (video.displayAuthor.isNotBlank()) {
-                        Text(
-                            text = video.displayAuthor,
-                            color = TextMuted,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (video.compactMeta.isNotBlank()) {
-                        Text(
-                            text = video.compactMeta,
-                            color = TextMuted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            // Red YouTube Watched Progress Bar at bottom of thumbnail
+            if (watchedProgress > 0.02f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.25f))
                 ) {
-                    Icon(
-                        imageVector = AppIcons.ThumbUp,
-                        contentDescription = "Like",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Icon(
-                        imageVector = AppIcons.Comment,
-                        contentDescription = "Comments",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Icon(
-                        imageVector = AppIcons.Bookmark,
-                        contentDescription = "Save",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
-                            .clickable(enabled = onOverflowClick != null) {
-                                onOverflowClick?.invoke(video)
-                            },
+                            .fillMaxWidth(watchedProgress.coerceIn(0f, 1f))
+                            .height(3.dp)
+                            .background(AccentRed)
+                    )
+                }
+            }
+        }
+
+        // Authentic YouTube Metadata Block: Avatar | Title + Channel • Views • Date | ⋮
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(contentAlignment = Alignment.BottomCenter) {
+                if (video.channelAvatarUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = video.channelAvatarUrl,
+                        contentDescription = video.channelName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .then(
+                                if (video.isLive) {
+                                    Modifier.border(1.6.dp, AccentRed, CircleShape).padding(2.dp)
+                                } else Modifier
+                            )
+                            .clip(CircleShape)
+                            .background(Color(0xFF262626))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF2A2A2A)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = AppIcons.MoreHoriz,
-                            contentDescription = "More",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
+                        Text(
+                            text = video.displayAuthor.removePrefix("@").take(1).uppercase().ifBlank { "Y" },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
                         )
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = video.title,
+                    color = Color.White,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 21.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = video.fullMetaLine
+                if (subLine.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = subLine,
+                        color = TextMuted,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOverflowClick != null) {
+                IconButton(
+                    onClick = { onOverflowClick(video) },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.MoreVert,
+                        contentDescription = "Video options",
+                        tint = Color(0xFFD0D0D0),
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
         }

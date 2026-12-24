@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.mytube.app-mergeReleaseResources-49:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "/home/antigravity/.gradle/caches/9.9.3/transforms/95cdd7492b82e9f2529dabfdbda45d92/transformed/material3-release/res/values-v30/values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

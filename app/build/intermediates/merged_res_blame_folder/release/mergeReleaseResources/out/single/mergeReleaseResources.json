@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "com.mytube.app-release-52:/drawable-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.mytube.app-main-53:/drawable-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.mytube.app-release-52:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.mytube.app-main-53:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.mytube.app-release-52:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.mytube.app-main-53:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "com.mytube.app-release-52:/drawable_ic_launcher.xml.flat",
+        "source": "com.mytube.app-main-53:/drawable/ic_launcher.xml"
+    }
+]

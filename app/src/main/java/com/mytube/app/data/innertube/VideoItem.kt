@@ -1,8 +1,10 @@
 package com.mytube.app.data.innertube
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
 @Immutable
+@Serializable
 data class VideoItem(
     val videoId: String,
     val title: String,
@@ -19,18 +21,32 @@ data class VideoItem(
     val reelParams: String = ""
 ) {
     val displayAuthor: String
-        get() = channelHandle.ifBlank { channelName }
+        get() = channelName.ifBlank { channelHandle }
 
     val compactMeta: String
         get() = listOf(viewCount, publishedTime)
             .filter { it.isNotBlank() }
             .joinToString(" • ")
+
+    val fullMetaLine: String
+        get() = listOf(displayAuthor, viewCount, publishedTime)
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+
+    val highResThumbnailUrl: String
+        get() = when {
+            thumbnailUrl.isNotBlank() -> thumbnailUrl
+            videoId.isNotBlank() -> "https://i.ytimg.com/vi/$videoId/hq720.jpg"
+            else -> ""
+        }
 }
 
 @Immutable
+@Serializable
 data class ShortDetails(
     val videoId: String,
     val title: String = "",
+    val channelId: String = "",
     val channelName: String = "",
     val channelHandle: String = "",
     val channelAvatarUrl: String = "",
@@ -41,6 +57,7 @@ data class ShortDetails(
 )
 
 @Immutable
+@Serializable
 data class NotificationItem(
     val id: String,
     val message: String,
@@ -51,6 +68,7 @@ data class NotificationItem(
 )
 
 @Immutable
+@Serializable
 data class CommunityPost(
     val postId: String,
     val authorName: String,
@@ -64,6 +82,7 @@ data class CommunityPost(
 )
 
 @Immutable
+@Serializable
 data class SubscribedChannel(
     val channelId: String,
     val name: String,
@@ -74,11 +93,13 @@ data class SubscribedChannel(
     val isLive: Boolean = false
 )
 
+@Serializable
 enum class PlaylistBadgeType {
     LIKE, CLOCK, SHORTS, PLAYLIST
 }
 
 @Immutable
+@Serializable
 data class PlaylistItem(
     val playlistId: String,
     val title: String,
@@ -94,6 +115,7 @@ enum class ChannelSortMode(val label: String) {
 }
 
 @Immutable
+@Serializable
 data class FeedChip(
     val title: String,
     val token: String? = null,
@@ -111,6 +133,12 @@ sealed interface HomeFeedEntry {
     ) : HomeFeedEntry
 
     @Immutable
+    data class ShortsShelfEntry(
+        val shorts: List<VideoItem>,
+        override val key: String
+    ) : HomeFeedEntry
+
+    @Immutable
     data class ShortsPairEntry(
         val left: VideoItem,
         val right: VideoItem?,
@@ -119,6 +147,7 @@ sealed interface HomeFeedEntry {
 }
 
 @Immutable
+@Serializable
 data class FeedPage(
     val videos: List<VideoItem>,
     val shorts: List<VideoItem> = emptyList(),

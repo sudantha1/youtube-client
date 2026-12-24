@@ -1,0 +1,226 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.mytube.app"
+4    android:versionCode="1"
+5    android:versionName="2.0.1" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="26"
+8-->INJECTED
+9        android:targetSdkVersion="35" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:4:5-67
+11-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:4:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:5:5-79
+12-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:5:22-76
+13    <uses-permission android:name="android.permission.WAKE_LOCK" />
+13-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:6:5-68
+13-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:6:22-65
+14    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+14-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:7:5-77
+14-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:7:22-74
+15    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+15-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:8:5-92
+15-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:8:22-89
+16    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+16-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:9:5-77
+16-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:9:22-74
+17
+18    <permission
+18-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:22:5-24:47
+19        android:name="com.mytube.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+19-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:23:9-81
+20        android:protectionLevel="signature" />
+20-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:24:9-44
+21
+22    <uses-permission android:name="com.mytube.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+22-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:26:5-97
+22-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:26:22-94
+23
+24    <application
+24-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:11:5-64:19
+25        android:name="com.mytube.app.MyTubeApp"
+25-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:12:9-34
+26        android:allowBackup="true"
+26-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:13:9-35
+27        android:appCategory="video"
+27-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:14:9-36
+28        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+28-->[androidx.core:core:1.15.0] /home/antigravity/.gradle/caches/9.9.3/transforms/3c41e4df5712192e3367673200806a9e/transformed/core-1.15.0/AndroidManifest.xml:28:18-86
+29        android:enableOnBackInvokedCallback="true"
+29-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:15:9-51
+30        android:extractNativeLibs="false"
+30-->INJECTED
+31        android:hardwareAccelerated="true"
+31-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:16:9-43
+32        android:icon="@drawable/ic_launcher"
+32-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:17:9-45
+33        android:label="MyTube"
+33-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:18:9-31
+34        android:roundIcon="@drawable/ic_launcher"
+34-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:19:9-50
+35        android:supportsRtl="true"
+35-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:20:9-35
+36        android:theme="@android:style/Theme.Material.NoActionBar"
+36-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:21:9-66
+37        android:usesCleartextTraffic="false" >
+37-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:22:9-45
+38        <activity
+38-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:24:9-40:20
+39            android:name="com.mytube.app.MainActivity"
+39-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:25:13-41
+40            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+40-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:26:13-106
+41            android:exported="true"
+41-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:27:13-36
+42            android:launchMode="singleTop"
+42-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:28:13-43
+43            android:supportsPictureInPicture="true"
+43-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:29:13-52
+44            android:windowSoftInputMode="adjustResize" >
+44-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:30:13-55
+45            <intent-filter>
+45-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:31:13-34:29
+46                <action android:name="android.intent.action.MAIN" />
+46-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:32:17-69
+46-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:32:25-66
+47
+48                <category android:name="android.intent.category.LAUNCHER" />
+48-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:33:17-77
+48-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:33:27-74
+49            </intent-filter>
+50            <intent-filter>
+50-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:35:13-39:29
+51                <action android:name="android.intent.action.SEND" />
+51-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:36:17-69
+51-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:36:25-66
+52
+53                <category android:name="android.intent.category.DEFAULT" />
+53-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:37:17-76
+53-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:37:27-73
+54
+55                <data android:mimeType="text/plain" />
+55-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:38:17-55
+55-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:38:23-52
+56            </intent-filter>
+57        </activity>
+58
+59        <service
+59-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:42:9-45:42
+60            android:name="com.mytube.app.data.potoken.PoTokenService"
+60-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:43:13-56
+61            android:exported="false"
+61-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:44:13-37
+62            android:process=":potoken" />
+62-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:45:13-39
+63        <service
+63-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:47:9-55:19
+64            android:name="com.mytube.app.player.MyTubePlaybackService"
+64-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:48:13-57
+65            android:exported="true"
+65-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:49:13-36
+66            android:foregroundServiceType="mediaPlayback" >
+66-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:50:13-58
+67            <intent-filter>
+67-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:51:13-54:29
+68                <action android:name="androidx.media3.session.MediaSessionService" />
+68-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:52:17-86
+68-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:52:25-83
+69                <action android:name="android.intent.action.MEDIA_BUTTON" />
+69-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:53:17-77
+69-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:53:25-74
+70            </intent-filter>
+71        </service>
+72
+73        <receiver
+73-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:57:9-63:20
+74            android:name="androidx.media3.session.MediaButtonReceiver"
+74-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:58:13-71
+75            android:exported="true" >
+75-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:59:13-36
+76            <intent-filter>
+76-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:60:13-62:29
+77                <action android:name="android.intent.action.MEDIA_BUTTON" />
+77-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:53:17-77
+77-->/home/antigravity/sudantha1/youtube-client/app/src/main/AndroidManifest.xml:53:25-74
+78            </intent-filter>
+79        </receiver>
+80
+81        <provider
+81-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:24:9-32:20
+82            android:name="androidx.startup.InitializationProvider"
+82-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:25:13-67
+83            android:authorities="com.mytube.app.androidx-startup"
+83-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:26:13-68
+84            android:exported="false" >
+84-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:27:13-37
+85            <meta-data
+85-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:29:13-31:52
+86                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+86-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:30:17-75
+87                android:value="androidx.startup" />
+87-->[androidx.emoji2:emoji2:1.3.0] /home/antigravity/.gradle/caches/9.9.3/transforms/0521aa335066721b20889b71e1e66f33/transformed/emoji2-1.3.0/AndroidManifest.xml:31:17-49
+88            <meta-data
+88-->[androidx.lifecycle:lifecycle-process:2.8.7] /home/antigravity/.gradle/caches/9.9.3/transforms/05138ba055a2bb4cf944bd423dcb132a/transformed/lifecycle-process-2.8.7/AndroidManifest.xml:29:13-31:52
+89                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+89-->[androidx.lifecycle:lifecycle-process:2.8.7] /home/antigravity/.gradle/caches/9.9.3/transforms/05138ba055a2bb4cf944bd423dcb132a/transformed/lifecycle-process-2.8.7/AndroidManifest.xml:30:17-78
+90                android:value="androidx.startup" />
+90-->[androidx.lifecycle:lifecycle-process:2.8.7] /home/antigravity/.gradle/caches/9.9.3/transforms/05138ba055a2bb4cf944bd423dcb132a/transformed/lifecycle-process-2.8.7/AndroidManifest.xml:31:17-49
+91            <meta-data
+91-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/antigravity/.gradle/caches/9.9.3/transforms/cc8180ff51dead628da8ebaec16f4bd7/transformed/okhttp/AndroidManifest.xml:16:13-18:52
+92                android:name="okhttp3.internal.platform.PlatformInitializer"
+92-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/antigravity/.gradle/caches/9.9.3/transforms/cc8180ff51dead628da8ebaec16f4bd7/transformed/okhttp/AndroidManifest.xml:17:17-77
+93                android:value="androidx.startup" />
+93-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/antigravity/.gradle/caches/9.9.3/transforms/cc8180ff51dead628da8ebaec16f4bd7/transformed/okhttp/AndroidManifest.xml:18:17-49
+94            <meta-data
+94-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+95                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+95-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+96                android:value="androidx.startup" />
+96-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+97        </provider>
+98
+99        <receiver
+99-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+100            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+100-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+101            android:directBootAware="false"
+101-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+102            android:enabled="true"
+102-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+103            android:exported="true"
+103-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+104            android:permission="android.permission.DUMP" >
+104-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+105            <intent-filter>
+105-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+106                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+106-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+106-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+107            </intent-filter>
+108            <intent-filter>
+108-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+109                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+109-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+109-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+110            </intent-filter>
+111            <intent-filter>
+111-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+112                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+112-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+112-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+113            </intent-filter>
+114            <intent-filter>
+114-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+115                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+115-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+115-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/antigravity/.gradle/caches/9.9.3/transforms/949296e37952e3a561c1429a227eb31d/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
+116            </intent-filter>
+117        </receiver>
+118    </application>
+119
+120</manifest>

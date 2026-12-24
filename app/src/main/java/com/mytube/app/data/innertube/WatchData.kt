@@ -1,6 +1,7 @@
 package com.mytube.app.data.innertube
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
 @Immutable
 data class StreamFormat(
@@ -21,7 +22,6 @@ data class StreamManifest(
     val dashUrl: String? = null,
     val formats: List<StreamFormat> = emptyList()
 ) {
-    /** Progressive (muxed audio+video) formats that can be played directly */
     val progressive: List<StreamFormat>
         get() = formats.filter { it.hasVideo && it.hasAudio && it.url.isNotBlank() }
 
@@ -36,6 +36,7 @@ data class StreamManifest(
 }
 
 @Immutable
+@Serializable
 data class CaptionTrack(
     val baseUrl: String,
     val languageCode: String,
@@ -44,6 +45,7 @@ data class CaptionTrack(
 )
 
 @Immutable
+@Serializable
 data class Chapter(
     val title: String,
     val startMs: Long,
@@ -51,6 +53,7 @@ data class Chapter(
 )
 
 @Immutable
+@Serializable
 data class CommentPreview(
     val author: String,
     val text: String,
@@ -58,6 +61,7 @@ data class CommentPreview(
 )
 
 @Immutable
+@Serializable
 data class CommentItem(
     val author: String,
     val text: String,
@@ -67,12 +71,14 @@ data class CommentItem(
 )
 
 @Immutable
+@Serializable
 data class TranscriptSegment(
     val text: String,
     val startMs: Long
 )
 
 @Immutable
+@Serializable
 data class ChannelAbout(
     val description: String,
     val joinedText: String,
@@ -98,6 +104,7 @@ data class StreamPayload(
 )
 
 @Immutable
+@Serializable
 data class WatchDetails(
     val videoId: String,
     val title: String,
@@ -124,6 +131,7 @@ data class WatchDetails(
 )
 
 @Immutable
+@Serializable
 data class WatchPageData(
     val details: WatchDetails? = null,
     val related: List<VideoItem> = emptyList(),
@@ -136,12 +144,49 @@ data class WatchPageData(
 
 enum class RelatedTab(val label: String) {
     ALL("All"),
+    FROM_CHANNEL("From channel"),
     RELATED("Related"),
     FOR_YOU("For you")
 }
 
-data class QualityOption(val label: String, val height: Int) {
+@Immutable
+@Serializable
+data class QualityOption(
+    val label: String,
+    val height: Int,
+    val badge: String = "",
+    val subtitle: String = ""
+) {
+    val isAudioOnly: Boolean get() = height == AUDIO_ONLY_HEIGHT
+    val isAuto: Boolean get() = height == 0
+
     companion object {
-        val AUTO = QualityOption("Auto", 0)
+        const val AUDIO_ONLY_HEIGHT = -1
+        val AUTO = QualityOption("Auto", 0, badge = "Recommended", subtitle = "Adjusts to give you the best experience")
+        val AUDIO_ONLY = QualityOption("Audio only", AUDIO_ONLY_HEIGHT, badge = "Saver", subtitle = "Background audio stream without video data")
+
+        fun forHeight(height: Int): QualityOption {
+            val badge = when {
+                height >= 2160 -> "4K"
+                height >= 1440 -> "QHD"
+                height >= 720 -> "HD"
+                else -> ""
+            }
+            val sub = when {
+                height >= 2160 -> "Ultra HD • Crisp maximum detail"
+                height >= 1440 -> "Quad HD • High bitrate clarity"
+                height == 1080 -> "Full HD • Sharp 1080p stream"
+                height == 720 -> "HD • Smooth balanced playback"
+                height == 480 -> "Standard definition"
+                height <= 240 -> "Data saver"
+                else -> ""
+            }
+            return QualityOption(
+                label = "${height}p",
+                height = height,
+                badge = badge,
+                subtitle = sub
+            )
+        }
     }
 }

@@ -1,0 +1,9 @@
+com.mytube.app-pngs-0 /home/antigravity/sudantha1/youtube-client/app/build/generated/res/pngs/release
+com.mytube.app-updated_navigation_xml-1 /home/antigravity/sudantha1/youtube-client/app/build/generated/updated_navigation_xml/release
+com.mytube.app-packageReleaseResources-2 /home/antigravity/sudantha1/youtube-client/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.mytube.app-packageReleaseResources-3 /home/antigravity/sudantha1/youtube-client/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.mytube.app-merged-not-compiled-resources-4 /home/antigravity/sudantha1/youtube-client/app/build/intermediates/merged-not-compiled-resources/release
+com.mytube.app-release-5 /home/antigravity/sudantha1/youtube-client/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.mytube.app-main-6 /home/antigravity/sudantha1/youtube-client/app/src/main/res
+com.mytube.app-release-7 /home/antigravity/sudantha1/youtube-client/app/src/release/res
+gradleHome-0 /home/antigravity/.gradle

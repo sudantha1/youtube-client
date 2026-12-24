@@ -1,0 +1,4 @@
+com.mytube.app
+drawable ic_launcher
+drawable ic_launcher_background
+drawable ic_launcher_foreground
