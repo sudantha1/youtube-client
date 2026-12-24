@@ -456,7 +456,8 @@ private fun HomeShortTile(
 fun ModernVideoCard(
     video: VideoItem,
     isMusicStyle: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onOverflowClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val imageRequest = remember(video.thumbnailUrl) {
@@ -647,12 +648,21 @@ fun ModernVideoCard(
                         tint = Color.White,
                         modifier = Modifier.size(19.dp)
                     )
-                    Icon(
-                        imageVector = AppIcons.MoreHoriz,
-                        contentDescription = "More",
-                        tint = Color.White,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clickable(enabled = onOverflowClick != null) {
+                                onOverflowClick?.invoke()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.MoreHoriz,
+                            contentDescription = "More",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
             }
         }

@@ -77,6 +77,7 @@ data class FeedUiState(
     val sortMode: ChannelSortMode = ChannelSortMode.A_Z,
     val selectedPlaylist: PlaylistItem? = null,
     val selectedChannel: SubscribedChannel? = null,
+    val activeVideo: VideoItem? = null,
     val initialShortId: String? = null,
     val activeQuery: String? = null,
     val searchResults: List<VideoItem> = emptyList(),
@@ -595,6 +596,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeChannel() {
         _uiState.update { it.copy(selectedChannel = null, error = null) }
+    }
+
+    fun openVideo(video: VideoItem) {
+        if (video.videoId.isBlank()) return
+        _uiState.update { it.copy(activeVideo = video) }
+    }
+
+    fun openVideoById(videoId: String, title: String = "", thumbnailUrl: String = "") {
+        if (videoId.isBlank()) return
+        openVideo(
+            VideoItem(
+                videoId = videoId,
+                title = title,
+                channelName = "",
+                viewCount = "",
+                publishedTime = "",
+                duration = "",
+                thumbnailUrl = thumbnailUrl.ifBlank {
+                    "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+                }
+            )
+        )
+    }
+
+    fun closePlayer() {
+        _uiState.update { it.copy(activeVideo = null) }
     }
 
     fun openPlaylist(playlist: PlaylistItem) {

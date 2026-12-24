@@ -77,6 +77,8 @@ import com.mytube.app.ui.components.StackedPlaylistCard
 import com.mytube.app.ui.components.TextMuted
 import com.mytube.app.ui.components.TopPillStrip
 import com.mytube.app.ui.components.TopicChipsRow
+import com.mytube.app.ui.player.PlayerScreen
+import com.mytube.app.ui.player.VideoOptionsSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +92,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
     var showNotificationsSheet by rememberSaveable { mutableStateOf(false) }
+    var cardOverflowVideo by remember { mutableStateOf<VideoItem?>(null) }
 
     val toast: (String) -> Unit = { msg ->
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -128,6 +131,50 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         return
     }
 
+    // Full-screen video player (YouTube watch page)
+    val activeVideo = uiState.activeVideo
+    if (activeVideo != null) {
+        PlayerScreen(
+            seed = activeVideo,
+            onClose = viewModel::closePlayer,
+            onOpenChannel = { channel ->
+                viewModel.closePlayer()
+                viewModel.openChannel(channel)
+            },
+            onMessage = toast
+        )
+        return
+    }
+
+    // Options bottom sheet for feed video cards (Download / Save / Report ...)
+    cardOverflowVideo?.let { overflowVideo ->
+        VideoOptionsSheet(
+            video = overflowVideo,
+            onDismiss = { cardOverflowVideo = null },
+            onAction = { label ->
+                cardOverflowVideo = null
+                when (label) {
+                    "Share" -> {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .apply {
+                                type = "text/plain"
+                                putExtra(
+                                    android.content.Intent.EXTRA_TEXT,
+                                    "https://youtu.be/${overflowVideo.videoId}"
+                                )
+                            }
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent.createChooser(send, "Share")
+                            )
+                        }.onFailure { toast("Share") }
+                    }
+                    else -> toast(label)
+                }
+            }
+        )
+    }
+
     if (isSearchOpen) {
         SearchScreen(
             uiState = uiState,
@@ -136,7 +183,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onRemoveRecent = viewModel::removeRecentSearch,
             onLoadMore = viewModel::loadMoreSearch,
             onRefresh = { uiState.activeQuery?.let(viewModel::search) },
-            onVideoClick = { toast("Video: ${it.videoId}") },
+            onVideoClick = viewModel::openVideo,
             onClose = {
                 isSearchOpen = false
                 viewModel.clearSearch()
@@ -170,7 +217,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             onSignInClick = { showLoginScreen = true },
             onNotificationClick = { n ->
                 showNotificationsSheet = false
-                if (n.videoId.isNotBlank()) toast("Video: ${n.videoId}")
+                if (n.videoId.isNotBlank()) {
+                    viewModel.openVideoById(n.videoId, n.message, n.thumbnailUrl)
+                }
             }
         )
     }
@@ -321,7 +370,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             listState = listState,
                             isMusicStyle = false,
                             onRefresh = viewModel::refreshCurrentView,
-                            onVideoClick = { toast("Video: ${it.videoId}") }
+                            onVideoClick = viewModel::openVideo,
+                            onVideoOverflow = { cardOverflowVideo = it }
                         )
                     }
                 }
@@ -369,7 +419,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             listState = listState,
                             isMusicStyle = false,
                             onRefresh = viewModel::refreshCurrentView,
-                            onVideoClick = { toast("Video: ${it.videoId}") }
+                            onVideoClick = viewModel::openVideo,
+                            onVideoOverflow = { cardOverflowVideo = it }
                         )
                     }
                 }
@@ -402,7 +453,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         onSearchClick = { isSearchOpen = true },
                         onBellClick = openNotifications,
                         onPlaylistClick = viewModel::openPlaylist,
-                        onVideoClick = { toast("Video: ${it.videoId}") },
+                        onVideoClick = viewModel::openVideo,
+                        onVideoOverflow = { cardOverflowVideo = it },
                         onRefresh = viewModel::refreshCurrentView,
                         onSignInClick = { showLoginScreen = true }
                     )
@@ -441,7 +493,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         error = uiState.error,
                                         listState = listState,
                                         onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Video: ${it.videoId}") },
+                                        onVideoClick = viewModel::openVideo,
+                                        onVideoOverflow = { cardOverflowVideo = it },
                                         onShortClick = viewModel::openShortInShortsTab
                                     )
                                 }
@@ -481,7 +534,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                                 )
                                             },
                                             onRefresh = viewModel::refreshCurrentView,
-                                            onVideoClick = { toast("Video: ${it.videoId}") }
+                                            onVideoClick = viewModel::openVideo,
+                                            onVideoOverflow = { cardOverflowVideo = it }
                                         )
                                     }
                                 }
@@ -504,7 +558,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                             )
                                         },
                                         onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Live: ${it.videoId}") }
+                                        onVideoClick = viewModel::openVideo,
+                                        onVideoOverflow = { cardOverflowVideo = it }
                                     )
                                 }
 
@@ -518,7 +573,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                         listState = listState,
                                         isMusicStyle = true,
                                         onRefresh = viewModel::refreshCurrentView,
-                                        onVideoClick = { toast("Music: ${it.videoId}") }
+                                        onVideoClick = viewModel::openVideo,
+                                        onVideoOverflow = { cardOverflowVideo = it }
                                     )
                                 }
                             }
@@ -549,6 +605,7 @@ private fun HomeMixedFeed(
     listState: LazyListState,
     onRefresh: () -> Unit,
     onVideoClick: (VideoItem) -> Unit,
+    onVideoOverflow: ((VideoItem) -> Unit)? = null,
     onShortClick: (VideoItem) -> Unit
 ) {
     when {
@@ -586,7 +643,8 @@ private fun HomeMixedFeed(
                             is HomeFeedEntry.VideoCardEntry -> {
                                 ModernVideoCard(
                                     video = entry.video,
-                                    onClick = { onVideoClick(entry.video) }
+                                    onClick = { onVideoClick(entry.video) },
+                                    onOverflowClick = onVideoOverflow
                                 )
                             }
                         }
@@ -623,7 +681,8 @@ internal fun VideoListFeed(
     isMusicStyle: Boolean,
     headerContent: (@Composable () -> Unit)? = null,
     onRefresh: () -> Unit,
-    onVideoClick: (VideoItem) -> Unit
+    onVideoClick: (VideoItem) -> Unit,
+    onVideoOverflow: ((VideoItem) -> Unit)? = null
 ) {
     when {
         isLoading && videos.isEmpty() -> {
@@ -658,7 +717,8 @@ internal fun VideoListFeed(
                         ModernVideoCard(
                             video = video,
                             isMusicStyle = isMusicStyle,
-                            onClick = { onVideoClick(video) }
+                            onClick = { onVideoClick(video) },
+                            onOverflowClick = onVideoOverflow
                         )
                     }
                     if (isLoadingMore) {
@@ -737,6 +797,7 @@ private fun YouLibraryScreen(
     onBellClick: () -> Unit,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onVideoClick: (VideoItem) -> Unit,
+    onVideoOverflow: ((VideoItem) -> Unit)? = null,
     onRefresh: () -> Unit,
     onSignInClick: () -> Unit
 ) {
@@ -853,7 +914,8 @@ private fun YouLibraryScreen(
                     listState = listState,
                     isMusicStyle = false,
                     onRefresh = onRefresh,
-                    onVideoClick = onVideoClick
+                    onVideoClick = onVideoClick,
+                    onVideoOverflow = onVideoOverflow
                 )
             }
         }

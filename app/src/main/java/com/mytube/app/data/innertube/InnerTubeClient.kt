@@ -1616,6 +1616,815 @@ object InnerTubeClient {
         return if (raw.startsWith("//")) "https:$raw" else raw
     }
 
+    // -----------------------------------------------------------------------
+    // Watch page (player + next) support for the video player screen
+    // -----------------------------------------------------------------------
+
+    private data class PlayerClientSpec(
+        val name: String,
+        val version: String,
+        val userAgent: String,
+        val embed: Boolean = false
+    )
+
+    private var cachedSignatureTimestamp: Int? = null
+
+    private fun countryOrUs(): String {
+        val raw = Locale.getDefault().country.uppercase(Locale.US)
+        return if (raw.length == 2) raw else "US"
+    }
+
+    private fun postPlayer(payload: JSONObject, userAgent: String): JSONObject {
+        val session = authSession
+        val visitor = currentVisitorData()
+
+        val builder = Request.Builder()
+            .url("$BASE_URL/player?prettyPrint=false")
+            .header("User-Agent", userAgent)
+            .header("Content-Type", "application/json")
+            .header("Origin", ORIGIN)
+            .header("X-Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/")
+
+        if (visitor.isNotBlank()) {
+            builder.header("X-Goog-Visitor-Id", visitor)
+        }
+        if (session.isLoggedIn) {
+            builder.header("Cookie", session.cookies)
+            session.buildAuthorizationHeader(ORIGIN)?.let { authHeader ->
+                builder.header("Authorization", authHeader)
+            }
+            builder.header("X-Goog-AuthUser", session.authUser.ifBlank { "0" })
+            builder.header("X-Youtube-Bootstrap-Logged-In", "true")
+            if (session.pageId.isNotBlank()) {
+                builder.header("X-Goog-PageId", session.pageId)
+            }
+        }
+
+        val request = builder
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("Player HTTP ${response.code}")
+            if (body.isBlank()) throw IOException("Empty player response")
+            return JSONObject(body)
+        }
+    }
+
+    private fun buildPlayerPayload(spec: PlayerClientSpec, videoId: String, sts: Int?): JSONObject {
+        val client = JSONObject()
+            .put("clientName", spec.name)
+            .put("clientVersion", spec.version)
+            .put("hl", "en")
+            .put("gl", countryOrUs())
+        val visitor = currentVisitorData()
+        if (visitor.isNotBlank()) client.put("visitorData", visitor)
+        if (spec.name == "TVHTML5_SIMPLY_EMBEDDED_PLAYER") {
+            client.put("clientScreen", "EMBED")
+        }
+
+        val context = JSONObject().put("client", client)
+        if (spec.embed) {
+            context.put("thirdParty", JSONObject().put("embedUrl", "$ORIGIN/"))
+        }
+
+        val payload = JSONObject()
+            .put("context", context)
+            .put("videoId", videoId)
+            .put("contentCheckOk", true)
+            .put("racyCheckOk", true)
+
+        if (sts != null) {
+            payload.put(
+                "playbackContext",
+                JSONObject().put(
+                    "contentPlaybackContext",
+                    JSONObject().put("signatureTimestamp", sts)
+                )
+            )
+        }
+        return payload
+    }
+
+    private fun fetchSignatureTimestamp(root: JSONObject): Int? {
+        cachedSignatureTimestamp?.let { return it }
+        val jsPath = root.optJSONObject("assets")?.optString("js").orEmpty()
+        if (jsPath.isBlank()) return null
+        val url = if (jsPath.startsWith("http")) jsPath else "$ORIGIN$jsPath"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string().orEmpty()
+            val match = Regex("""signatureTimestamp[:(\s]+(\d+)""").find(body) ?: return null
+            val sts = match.groupValues[1].toIntOrNull() ?: return null
+            cachedSignatureTimestamp = sts
+            return sts
+        }
+    }
+
+    private fun hasPlayableStreams(root: JSONObject): Boolean {
+        val sd = root.optJSONObject("streamingData") ?: return false
+        if (sd.optString("hlsManifestUrl").isNotBlank()) return true
+        if (sd.optString("dashManifestUrl").isNotBlank()) return true
+        for (key in listOf("formats", "adaptiveFormats")) {
+            val arr = sd.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                if (arr.optJSONObject(i)?.optString("url")?.isNotBlank() == true) return true
+            }
+        }
+        return false
+    }
+
+    private fun parseStreamManifest(root: JSONObject): StreamManifest? {
+        val sd = root.optJSONObject("streamingData") ?: return null
+        val hls = sd.optString("hlsManifestUrl").trim().ifBlank { null }
+        val dash = sd.optString("dashManifestUrl").trim().ifBlank { null }
+        val formats = ArrayList<StreamFormat>(24)
+
+        for (key in listOf("formats", "adaptiveFormats")) {
+            val arr = sd.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                val f = arr.optJSONObject(i) ?: continue
+                val url = f.optString("url").trim()
+                if (url.isBlank()) continue // signatureCipher not supported
+                val mime = f.optString("mimeType")
+                if (!mime.startsWith("video/")) continue
+                val hasAudio = f.has("audioQuality") || mime.startsWith("audio/")
+                formats.add(
+                    StreamFormat(
+                        itag = f.optInt("itag"),
+                        url = url,
+                        mimeType = mime,
+                        qualityLabel = f.optString("qualityLabel")
+                            .ifBlank { f.optString("quality") },
+                        width = f.optInt("width"),
+                        height = f.optInt("height"),
+                        bitrate = f.optInt("averageBitrate").takeIf { it > 0 }
+                            ?: f.optInt("bitrate"),
+                        hasAudio = hasAudio,
+                        hasVideo = true
+                    )
+                )
+            }
+        }
+        return StreamManifest(hlsUrl = hls, dashUrl = dash, formats = formats)
+    }
+
+    private fun parseStreamPayload(root: JSONObject, manifest: StreamManifest): StreamPayload {
+        val vd = root.optJSONObject("videoDetails")
+        val micro = root.optJSONObject("microformat")
+            ?.optJSONObject("playerMicroformatRenderer")
+
+        val captions = ArrayList<CaptionTrack>(4)
+        val capArr = root.optJSONObject("captions")
+            ?.optJSONObject("playerCaptionsTracklistRenderer")
+            ?.optJSONArray("captionTracks")
+        if (capArr != null) {
+            for (i in 0 until capArr.length()) {
+                val c = capArr.optJSONObject(i) ?: continue
+                val baseUrl = c.optString("baseUrl")
+                val code = c.optString("languageCode")
+                if (baseUrl.isBlank() || code.isBlank()) continue
+                captions.add(
+                    CaptionTrack(
+                        baseUrl = baseUrl,
+                        languageCode = code,
+                        name = readText(c.optJSONObject("name")).ifBlank { code },
+                        isAutoGenerated = c.optString("kind") == "asr"
+                    )
+                )
+            }
+        }
+
+        val keywords = ArrayList<String>(8)
+        val kwArr = vd?.optJSONArray("keywords")
+        if (kwArr != null) {
+            for (i in 0 until kwArr.length()) {
+                val kw = kwArr.optString(i).trim()
+                if (kw.isNotBlank()) keywords.add(kw)
+            }
+        }
+
+        val videoId = vd?.optString("videoId").orEmpty()
+        val thumb = readLastThumbnail(vd?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+            .ifBlank { if (videoId.isNotBlank()) "https://i.ytimg.com/vi/$videoId/hqdefault.jpg" else "" }
+
+        return StreamPayload(
+            manifest = manifest,
+            captions = captions,
+            durationSeconds = vd?.optString("lengthSeconds")?.toLongOrNull() ?: 0L,
+            title = vd?.optString("title").orEmpty(),
+            author = vd?.optString("author").orEmpty(),
+            channelId = vd?.optString("channelId").orEmpty(),
+            description = vd?.optString("shortDescription").orEmpty(),
+            keywords = keywords,
+            thumbnailUrl = thumb,
+            publishDateIso = micro?.optString("publishDate").orEmpty(),
+            isLive = vd?.optBoolean("isLiveContent", false) == true ||
+                micro?.has("liveBroadcastDetails") == true
+        )
+    }
+
+    /**
+     * Fetch a playable stream manifest by trying several InnerTube player clients
+     * until one returns direct URLs, an HLS manifest, or a DASH manifest.
+     */
+    suspend fun getStreamPayload(videoId: String): StreamPayload =
+        withContext(Dispatchers.IO) {
+            val specs = listOf(
+                PlayerClientSpec(
+                    "IOS", "20.10.4",
+                    "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU OS 18_3 like Mac OS X;)"
+                ),
+                PlayerClientSpec(
+                    "ANDROID", "19.09.37",
+                    "com.google.android.youtube/19.09.37 (Linux; U; Android 14; en_US) gzip"
+                ),
+                PlayerClientSpec("WEB", CLIENT_VERSION, USER_AGENT),
+                PlayerClientSpec(
+                    "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", USER_AGENT, embed = true
+                ),
+                PlayerClientSpec(
+                    "MWEB", CLIENT_VERSION,
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                )
+            )
+
+            var lastReason = ""
+            for (spec in specs) {
+                var root: JSONObject? = try {
+                    postPlayer(buildPlayerPayload(spec, videoId, null), spec.userAgent)
+                } catch (_: Exception) {
+                    null
+                }
+
+                // WEB sometimes needs the signature timestamp from the player JS
+                if (root != null && spec.name == "WEB" && !hasPlayableStreams(root)) {
+                    val sts = runCatching { fetchSignatureTimestamp(root) }.getOrNull()
+                    if (sts != null) {
+                        root = try {
+                            postPlayer(buildPlayerPayload(spec, videoId, sts), spec.userAgent)
+                        } catch (_: Exception) {
+                            root
+                        }
+                    }
+                }
+
+                val current = root ?: continue
+                val status = current.optJSONObject("playabilityStatus")
+                val statusCode = status?.optString("status").orEmpty()
+                if (statusCode.isNotBlank() && statusCode != "OK") {
+                    lastReason = status?.optString("reason").orEmpty().ifBlank {
+                        status?.optJSONObject("errorScreen")
+                            ?.optJSONObject("playerErrorMessageRenderer")
+                            ?.let { readText(it.optJSONObject("reason")) }
+                            .orEmpty()
+                    }
+                    continue
+                }
+
+                val manifest = parseStreamManifest(current) ?: continue
+                if (!manifest.playable) {
+                    lastReason = lastReason.ifBlank { "No playable streams" }
+                    continue
+                }
+                return@withContext parseStreamPayload(current, manifest)
+            }
+
+            throw IOException(
+                if (lastReason.isNotBlank()) lastReason else "Could not load video stream"
+            )
+        }
+
+    private fun findParamsByKey(node: Any?, targetKey: String): String? {
+        val obj = findObjectByKey(node, targetKey) ?: return null
+        return obj.optString("params").takeIf { it.isNotBlank() }
+    }
+
+    private fun findLikeCount(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("segmentedLikeCountRenderer")?.let { seg ->
+                    val text = seg.optJSONArray("segments")?.optJSONObject(0)
+                        ?.optJSONObject("segment")?.optString("text").orEmpty()
+                    if (text.isNotBlank()) return text
+                }
+                node.optJSONObject("likeCountText")?.let { obj ->
+                    readText(obj).takeIf { it.isNotBlank() }?.let { return it }
+                }
+                node.optJSONObject("likeCountWithLikeText")?.let { obj ->
+                    readText(obj).takeIf { it.isNotBlank() }?.let { return it }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    findLikeCount(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    findLikeCount(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parseTimeToMs(text: String): Long {
+        val parts = text.trim().split(":")
+            .map { part -> part.filter { it.isDigit() } }
+            .filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return 0L
+        return when (parts.size) {
+            1 -> (parts[0].toLongOrNull() ?: 0L) * 1000L
+            2 -> ((parts[0].toLongOrNull() ?: 0L) * 60L +
+                (parts[1].toLongOrNull() ?: 0L)) * 1000L
+            else -> {
+                val h = parts[parts.size - 3].toLongOrNull() ?: 0L
+                val m = parts[parts.size - 2].toLongOrNull() ?: 0L
+                val s = parts[parts.size - 1].toLongOrNull() ?: 0L
+                (h * 3600L + m * 60L + s) * 1000L
+            }
+        }
+    }
+
+    private fun chaptersFromDescription(desc: String, thumbUrl: String): List<Chapter> {
+        if (desc.isBlank()) return emptyList()
+        val out = ArrayList<Chapter>(8)
+        val regex = Regex("""(?m)^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s+(.+)$""")
+        for (match in regex.findAll(desc)) {
+            val (h, m, s, title) = match.destructured
+            val startMs = (h.ifBlank { "0" }.toLongOrNull() ?: 0L) * 3_600_000L +
+                (m.toLongOrNull() ?: 0L) * 60_000L +
+                (s.toLongOrNull() ?: 0L) * 1000L
+            val cleanTitle = title.trim()
+            if (cleanTitle.isNotEmpty()) {
+                out.add(Chapter(cleanTitle, startMs, thumbUrl))
+            }
+        }
+        return if (out.size >= 2) out else emptyList()
+    }
+
+    private fun collectContinuationTokens(node: Any?, out: MutableList<String>, limit: Int) {
+        if (out.size >= limit) return
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("continuationCommand")
+                    ?.optString("token")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { if (!out.contains(it)) out.add(it) }
+                node.optJSONObject("continuationEndpoint")
+                    ?.optJSONObject("continuationCommand")
+                    ?.optString("token")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { if (!out.contains(it)) out.add(it) }
+                val keys = node.keys()
+                while (keys.hasNext() && out.size < limit) {
+                    collectContinuationTokens(node.opt(keys.next()), out, limit)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    if (out.size >= limit) break
+                    collectContinuationTokens(node.opt(i), out, limit)
+                }
+            }
+        }
+    }
+
+    /** Watch page data: title, description, stats, related videos, chapters, comments. */
+    suspend fun getWatchPage(videoId: String): WatchPageData =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("videoId", videoId)
+            val root = postJson("$BASE_URL/next?prettyPrint=false", payload)
+
+            // --- related videos (reuse the generic walker) ---
+            val related = ArrayList<VideoItem>(32)
+            walkAll(
+                node = root,
+                videos = related,
+                shorts = ArrayList(8),
+                posts = ArrayList(4),
+                channels = ArrayList(4),
+                playlists = ArrayList(4),
+                seenVideos = HashSet(32),
+                seenShorts = HashSet(8),
+                seenPosts = HashSet(4),
+                seenChannels = HashSet(4),
+                seenPlaylists = HashSet(4)
+            )
+            val relatedClean = related.filter { it.videoId != videoId }
+
+            val pri = findObjectByKey(root, "videoPrimaryInfoRenderer")
+            val sec = findObjectByKey(root, "videoSecondaryInfoRenderer")
+
+            val viewCountText = pri?.optJSONObject("viewCount")
+                ?.optJSONObject("videoViewCountRenderer")
+                ?.let { readText(it.optJSONObject("viewCount")) }
+                .orEmpty()
+            val publishedText = readText(pri?.optJSONObject("dateText"))
+            val title = readText(pri?.optJSONObject("title"))
+            val likeCountText = findLikeCount(pri) ?: findLikeCount(root).orEmpty()
+
+            var description = readText(sec?.optJSONObject("description"))
+            if (description.isBlank()) {
+                description = findObjectByKey(sec, "attributedDescription")
+                    ?.optString("content").orEmpty()
+            }
+
+            // --- channel / subscribe state ---
+            val owner = sec?.optJSONObject("owner")
+                ?.optJSONObject("videoChannelRenderer")
+                ?: sec?.optJSONObject("owner")?.optJSONObject("videoOwnerRenderer")
+            var channelId = owner?.optString("channelId").orEmpty()
+            var channelName = readText(owner?.optJSONObject("title"))
+            var channelAvatar = readLastThumbnail(
+                owner?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+            )
+            var subscriberText = readText(owner?.optJSONObject("subscriberCountText"))
+            val ownerNav = owner?.optJSONObject("navigationEndpoint")
+                ?.optJSONObject("browseEndpoint")
+            if (channelId.isBlank()) channelId = ownerNav?.optString("browseId").orEmpty()
+            var channelHandle = ""
+            val canonical = ownerNav?.optString("canonicalBaseUrl").orEmpty()
+            if (canonical.startsWith("/@")) channelHandle = canonical.substring(1)
+            if (channelHandle.isBlank() && subscriberText.startsWith("@")) {
+                channelHandle = subscriberText
+                subscriberText = ""
+            }
+
+            var isSubscribed = false
+            var subscribeParams: String? = null
+            var unsubscribeParams: String? = null
+            findObjectByKey(root, "subscribeButtonRenderer")?.let { btn ->
+                isSubscribed = btn.optBoolean("subscribed", false)
+                subscribeParams = findParamsByKey(btn, "subscribeEndpoint")
+                unsubscribeParams = findParamsByKey(btn, "unsubscribeEndpoint")
+            }
+            findObjectByKey(root, "subscribeButtonViewModel")?.let { vm ->
+                if (vm.has("isSubscribed")) {
+                    isSubscribed = vm.optBoolean("isSubscribed", isSubscribed)
+                }
+            }
+            val likeParams = findParamsByKey(root, "likeEndpoint")
+            val dislikeParams = findParamsByKey(root, "dislikeEndpoint")
+                ?: findParamsByKey(root, "removeLikeEndpoint")
+
+            // --- comments ---
+            var commentCountText = ""
+            findObjectByKey(root, "commentsEntryPointHeaderRenderer")?.let { header ->
+                commentCountText = readText(header.optJSONObject("commentCount"))
+                    .ifBlank { header.optString("commentCount") }
+                    .ifBlank { readText(header.optJSONObject("countText")) }
+                    .ifBlank { readText(header.optJSONObject("headerText")) }
+            }
+            if (commentCountText.isBlank()) {
+                findObjectByKey(root, "commentsEntryPointHeaderViewModel")?.let { vm ->
+                    commentCountText = readText(vm.optJSONObject("commentCount"))
+                        .ifBlank { vm.optJSONObject("title")?.optString("content").orEmpty() }
+                }
+            }
+
+            var commentPreview: CommentPreview? = null
+            findObjectByKey(root, "commentEntityPayload")?.let { cp ->
+                val text = cp.optString("content").trim().ifBlank {
+                    readText(cp.optJSONObject("content")).trim()
+                }.ifBlank {
+                    readText(cp.optJSONObject("text")).trim()
+                }
+                val author = cp.optJSONObject("properties")
+                    ?.optJSONObject("author")
+                    ?.let { a ->
+                        a.optJSONObject("displayName")?.optString("content").orEmpty()
+                            .ifBlank { readText(a.optJSONObject("name")) }
+                    }
+                    .orEmpty()
+                    .ifBlank {
+                        cp.optJSONObject("author")
+                            ?.optJSONObject("displayName")?.optString("content").orEmpty()
+                    }
+                val avatar = readLastThumbnail(
+                    cp.optJSONObject("avatar")
+                        ?.optJSONObject("image")?.optJSONArray("sources")
+                        ?: cp.optJSONObject("author")
+                            ?.optJSONObject("avatar")?.optJSONArray("thumbnails")
+                        ?: cp.optJSONObject("avatar")?.optJSONArray("thumbnails")
+                )
+                if (text.isNotBlank()) {
+                    commentPreview = CommentPreview(
+                        author = author.ifBlank { "Someone" },
+                        text = text,
+                        avatarUrl = avatar
+                    )
+                }
+            }
+            if (commentPreview == null) {
+                findObjectByKey(root, "commentRenderer")?.let { cr ->
+                    val text = readText(cr.optJSONObject("textDisplay"))
+                        .ifBlank { readText(cr.optJSONObject("text")) }
+                    if (text.isNotBlank()) {
+                        commentPreview = CommentPreview(
+                            author = readText(cr.optJSONObject("authorText")),
+                            text = text,
+                            avatarUrl = readLastThumbnail(
+                                cr.optJSONObject("authorThumbnail")?.optJSONArray("thumbnails")
+                            )
+                        )
+                    }
+                }
+            }
+
+            val commentTokens = ArrayList<String>(4)
+            collectContinuationTokens(root, commentTokens, 4)
+
+            // --- chapters ---
+            val chapters = ArrayList<Chapter>(12)
+            findObjectByKey(root, "macroMarkersListRenderer")?.let { mmr ->
+                val contents = mmr.optJSONArray("contents") ?: return@let
+                for (i in 0 until contents.length()) {
+                    val item = contents.optJSONObject(i)
+                        ?.optJSONObject("macroMarkersListItemRenderer")
+                        ?: contents.optJSONObject(i)
+                    ?: continue
+                    val chTitle = readText(item.optJSONObject("title"))
+                    if (chTitle.isBlank()) continue
+                    val time = readText(item.optJSONObject("timeDescription"))
+                    val thumb = readLastThumbnail(
+                        item.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+                    )
+                    chapters.add(Chapter(chTitle, parseTimeToMs(time), thumb))
+                }
+            }
+            if (chapters.isEmpty()) {
+                findObjectByKey(root, "macroMarkersListViewModel")?.let { mmv ->
+                    val items = mmv.optJSONArray("items") ?: return@let
+                    for (i in 0 until items.length()) {
+                        val item = items.optJSONObject(i) ?: continue
+                        val chTitle = item.optJSONObject("title")?.optString("content")
+                            ?: readText(item.optJSONObject("title"))
+                        if (chTitle.isBlank()) continue
+                        val time = item.optJSONObject("timeDescription")?.optString("content")
+                            ?: readText(item.optJSONObject("timeDescription"))
+                        chapters.add(Chapter(chTitle, parseTimeToMs(time), ""))
+                    }
+                }
+            }
+
+            val transcriptParams = findObjectByKey(root, "getTranscriptEndpoint")
+                ?.optString("params")
+                ?.takeIf { it.isNotBlank() }
+
+            val details = WatchDetails(
+                videoId = videoId,
+                title = title,
+                channelId = channelId,
+                channelName = channelName,
+                channelHandle = channelHandle,
+                channelAvatarUrl = channelAvatar,
+                subscriberText = subscriberText,
+                description = description,
+                viewCountText = viewCountText,
+                likeCountText = likeCountText,
+                publishedText = publishedText,
+                publishDateText = "",
+                durationSeconds = 0L,
+                commentCountText = commentCountText,
+                keywords = emptyList(),
+                thumbnailUrl = "",
+                isSubscribed = isSubscribed,
+                subscribeParams = subscribeParams,
+                unsubscribeParams = unsubscribeParams,
+                likeParams = likeParams,
+                dislikeParams = dislikeParams
+            )
+
+            WatchPageData(
+                details = details,
+                related = relatedClean,
+                chapters = chapters,
+                commentPreview = commentPreview,
+                commentCountText = commentCountText,
+                commentTokens = commentTokens,
+                transcriptParams = transcriptParams
+            )
+        }
+
+    private fun collectComments(node: Any?, out: MutableList<CommentItem>, seen: MutableSet<String>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("commentRenderer")?.let { cr ->
+                    val text = readText(cr.optJSONObject("textDisplay"))
+                        .ifBlank { readText(cr.optJSONObject("text")) }
+                    val id = cr.optString("commentId").ifBlank { text.take(40) }
+                    if (text.isNotBlank() && seen.add(id)) {
+                        out.add(
+                            CommentItem(
+                                author = readText(cr.optJSONObject("authorText")),
+                                text = text,
+                                avatarUrl = readLastThumbnail(
+                                    cr.optJSONObject("authorThumbnail")
+                                        ?.optJSONArray("thumbnails")
+                                ),
+                                likes = readText(cr.optJSONObject("voteCount")),
+                                publishedTime = readText(cr.optJSONObject("publishedTimeText"))
+                            )
+                        )
+                    }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectComments(node.opt(keys.next()), out, seen)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectComments(node.opt(i), out, seen)
+                }
+            }
+        }
+    }
+
+    suspend fun getComments(tokens: List<String>): List<CommentItem> =
+        withContext(Dispatchers.IO) {
+            if (tokens.isEmpty()) return@withContext emptyList()
+            for (token in tokens) {
+                val payload = JSONObject()
+                    .put("context", buildContext())
+                    .put("continuation", token)
+                val root = runCatching {
+                    postJson("$BASE_URL/next?prettyPrint=false", payload)
+                }.getOrNull() ?: continue
+                val out = ArrayList<CommentItem>(20)
+                val seen = HashSet<String>(20)
+                collectComments(root, out, seen)
+                if (out.isNotEmpty()) return@withContext out
+            }
+            emptyList()
+        }
+
+    private fun collectTranscriptSegments(node: Any?, out: MutableList<TranscriptSegment>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("transcriptSegmentRenderer")?.let { seg ->
+                    val text = readText(seg.optJSONObject("snippet"))
+                        .ifBlank { seg.optString("snippet") }
+                    val startMs = seg.optString("startMs").toLongOrNull()
+                        ?: parseTimeToMs(readText(seg.optJSONObject("timeDescription")))
+                    if (text.isNotBlank()) {
+                        out.add(TranscriptSegment(text.trim(), startMs))
+                    }
+                    return
+                }
+                node.optJSONObject("transcriptSegmentViewModel")?.let { seg ->
+                    val text = seg.optJSONObject("snippet")?.optString("content").orEmpty()
+                    val startMs = seg.optString("startMs").toLongOrNull() ?: 0L
+                    if (text.isNotBlank()) {
+                        out.add(TranscriptSegment(text.trim(), startMs))
+                    }
+                    return
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectTranscriptSegments(node.opt(keys.next()), out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectTranscriptSegments(node.opt(i), out)
+                }
+            }
+        }
+    }
+
+    suspend fun getTranscript(params: String): List<TranscriptSegment> =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("params", params)
+            val root = postJson("$BASE_URL/get_transcript?prettyPrint=false", payload)
+            val out = ArrayList<TranscriptSegment>(128)
+            collectTranscriptSegments(root, out)
+            out
+        }
+
+    private fun browseRoot(browseId: String, params: String?): JSONObject {
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("browseId", browseId)
+        if (!params.isNullOrBlank()) payload.put("params", params)
+        return postJson("$BASE_URL/browse?prettyPrint=false", payload)
+    }
+
+    private fun findAboutTabParams(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                val tab = node.optJSONObject("tabRenderer")
+                if (tab != null && readText(tab.optJSONObject("title")).equals("About", true)) {
+                    val params = tab.optJSONObject("endpoint")
+                        ?.optJSONObject("browseEndpoint")
+                        ?.optString("params")
+                    if (!params.isNullOrBlank()) return params
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    findAboutTabParams(node.opt(keys.next()))?.let { return it }
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    findAboutTabParams(node.opt(i))?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    suspend fun getChannelAbout(channelId: String): ChannelAbout? =
+        withContext(Dispatchers.IO) {
+            val first = browseRoot(channelId, null)
+            var description = ""
+            var handle = ""
+            var website = ""
+            findObjectByKey(first, "channelMetadataRenderer")?.let { md ->
+                description = md.optString("description")
+                website = md.optString("vanityChannelUrl")
+                handle = website.substringAfterLast("/")
+            }
+
+            var joined = ""
+            var views = ""
+            val aboutParams = findAboutTabParams(first)
+            if (!aboutParams.isNullOrBlank()) {
+                val aboutRoot = runCatching { browseRoot(channelId, aboutParams) }.getOrNull()
+                if (aboutRoot != null) {
+                    findObjectByKey(aboutRoot, "channelAboutFullMetadataRenderer")?.let { about ->
+                        val d = readText(about.optJSONObject("description"))
+                        if (d.isNotBlank()) description = d
+                        joined = readText(about.optJSONObject("joinedDateText"))
+                        views = readText(about.optJSONObject("viewCountText"))
+                        if (handle.isBlank()) {
+                            handle = readText(about.optJSONObject("channelHandleText"))
+                        }
+                    }
+                }
+            }
+
+            if (description.isBlank() && joined.isBlank() && views.isBlank()) {
+                return@withContext null
+            }
+            ChannelAbout(
+                description = description,
+                joinedText = joined,
+                viewCountText = views,
+                websiteUrl = website,
+                handle = handle
+            )
+        }
+
+    suspend fun setSubscription(
+        channelId: String,
+        subscribe: Boolean,
+        params: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) throw IOException("Sign in to manage subscriptions")
+        val endpoint = if (subscribe) "subscription/subscribe" else "subscription/unsubscribe"
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("channelIds", JSONArray().put(channelId))
+        if (!params.isNullOrBlank()) payload.put("params", params)
+        postJson("$BASE_URL/$endpoint?prettyPrint=false", payload)
+        true
+    }
+
+    suspend fun setVideoRating(
+        videoId: String,
+        params: String?,
+        action: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) throw IOException("Sign in to like videos")
+        val endpoint = when (action) {
+            "like" -> "like/like"
+            "dislike" -> "like/dislike"
+            "removeLike" -> "like/removelike"
+            else -> "like/removedislike"
+        }
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("videoId", videoId)
+        if (!params.isNullOrBlank()) payload.put("params", params)
+        postJson("$BASE_URL/$endpoint?prettyPrint=false", payload)
+        true
+    }
+
     private fun readText(obj: JSONObject?): String {
         if (obj == null) return ""
         val simple = obj.optString("simpleText")
