@@ -457,7 +457,8 @@ fun ModernVideoCard(
     video: VideoItem,
     isMusicStyle: Boolean = false,
     onClick: () -> Unit,
-    onOverflowClick: (() -> Unit)? = null
+    // Optional ⋯ overflow handler — receives this card's video
+    onOverflowClick: ((VideoItem) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val imageRequest = remember(video.thumbnailUrl) {
@@ -652,7 +653,7 @@ fun ModernVideoCard(
                         modifier = Modifier
                             .size(24.dp)
                             .clickable(enabled = onOverflowClick != null) {
-                                onOverflowClick?.invoke()
+                                onOverflowClick?.invoke(video)
                             },
                         contentAlignment = Alignment.Center
                     ) {
