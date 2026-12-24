@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout code
@@ -51,3 +53,13 @@ jobs:
         with:
           name: MyTube-signed-apk
           path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Deliver APK into branch (for agent pickup)
+        run: |
+          mkdir -p delivered
+          cp app/build/outputs/apk/release/app-release.apk delivered/app-release.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f delivered/app-release.apk
+          git commit -m "chore: APK build ${{ github.run_number }} [skip ci]" || echo "no changes"
+          git push
