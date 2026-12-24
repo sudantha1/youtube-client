@@ -65,11 +65,13 @@ import com.mytube.app.ui.components.BgDark
 import com.mytube.app.ui.components.ChannelAvatarStrip
 import com.mytube.app.ui.components.CommunityPostCard
 import com.mytube.app.ui.components.EmptySignInState
+import com.mytube.app.ui.components.FeedShimmerPlaceholder
 import com.mytube.app.ui.components.MainTopBar
 import com.mytube.app.ui.components.ModernBottomNavBar
 import com.mytube.app.ui.components.ModernVideoCard
 import com.mytube.app.ui.components.NotificationsSheet
 import com.mytube.app.ui.components.PillBg
+import com.mytube.app.ui.components.PlaylistShimmerPlaceholder
 import com.mytube.app.ui.components.ShortsPairCard
 import com.mytube.app.ui.components.StackedPlaylistCard
 import com.mytube.app.ui.components.TextMuted
@@ -99,12 +101,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
+    // Trigger next page earlier (8 items before bottom) so user never hits a bottom spinner
     val shouldLoadMore by remember {
         derivedStateOf {
             val info = listState.layoutInfo
             val total = info.totalItemsCount
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            total > 0 && lastVisible >= total - 4
+            total > 0 && lastVisible >= total - 8
         }
     }
 
@@ -550,9 +553,7 @@ private fun HomeMixedFeed(
 ) {
     when {
         isLoading && entries.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxSize()) {
-                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
-            }
+            FeedShimmerPlaceholder(showShortsPairFirst = true)
         }
         error != null && entries.isEmpty() -> {
             ErrorRetryBox(message = error, onRetry = onRefresh)
@@ -593,13 +594,13 @@ private fun HomeMixedFeed(
                     if (isLoadingMore) {
                         item(key = "home_more") {
                             Box(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
                                     color = AccentRed,
-                                    modifier = Modifier.size(26.dp),
-                                    strokeWidth = 2.5.dp
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp
                                 )
                             }
                         }
@@ -626,9 +627,7 @@ internal fun VideoListFeed(
 ) {
     when {
         isLoading && videos.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxSize()) {
-                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
-            }
+            FeedShimmerPlaceholder(showShortsPairFirst = false)
         }
         error != null && videos.isEmpty() -> {
             ErrorRetryBox(message = error, onRetry = onRefresh)
@@ -665,13 +664,13 @@ internal fun VideoListFeed(
                     if (isLoadingMore) {
                         item(key = "load_more") {
                             Box(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
                                     color = AccentRed,
-                                    modifier = Modifier.size(26.dp),
-                                    strokeWidth = 2.5.dp
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp
                                 )
                             }
                         }
@@ -699,9 +698,7 @@ private fun PostsFeed(
             )
         }
         uiState.isLoading && uiState.posts.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxSize()) {
-                CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
-            }
+            FeedShimmerPlaceholder(showShortsPairFirst = false)
         }
         uiState.posts.isEmpty() -> {
             ErrorRetryBox(
@@ -822,7 +819,7 @@ private fun YouLibraryScreen(
             when {
                 uiState.isLoading && uiState.playlists.isEmpty() -> {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        CircularProgressIndicator(color = AccentRed, modifier = Modifier.align(Alignment.Center))
+                        PlaylistShimmerPlaceholder()
                     }
                 }
                 uiState.playlists.isEmpty() -> {
