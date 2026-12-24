@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -66,10 +67,6 @@ fun MiniPlayerBar(
 ) {
     val video = snapshot.activeVideo ?: return
     var dragAccumulator by remember { mutableFloatStateOf(0f) }
-
-    val progress = if (snapshot.durationMs > 0L) {
-        (snapshot.positionMs.toFloat() / snapshot.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
 
     Surface(
         color = Color(0xFF1E1E1E),
@@ -234,20 +231,29 @@ fun MiniPlayerBar(
                 }
             }
 
-            // Signature YouTube bottom progress strip
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.2.dp)
-                    .background(Color.White.copy(alpha = 0.16f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .fillMaxHeight()
-                        .background(AccentRed)
-                )
-            }
+            // Signature YouTube bottom progress strip (isolated recomposition)
+            MiniPlayerProgressStrip()
         }
+    }
+}
+
+@Composable
+private fun MiniPlayerProgressStrip() {
+    val prog by PlaybackController.progress.collectAsState()
+    val fraction = if (prog.durationMs > 0L) {
+        (prog.positionMs.toFloat() / prog.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.2.dp)
+            .background(Color.White.copy(alpha = 0.16f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .background(AccentRed)
+        )
     }
 }

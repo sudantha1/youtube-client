@@ -1,10 +1,19 @@
 package com.mytube.app.player
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -12,9 +21,13 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.mytube.app.MainActivity
 import com.mytube.app.R
 import com.mytube.app.data.cache.LocalLibraryStore
@@ -23,22 +36,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
  * Foreground Media3 MediaSessionService keeping audio/video playing seamlessly in the background
  * (when screen is locked or user switches apps) and rendering Android's rich MediaStyle Notification
- * with video artwork, title, channel, seekbar, Previous, Play/Pause, Next, Like, and Repeat controls.
+ * with video artwork (via Coil), title, channel, seekbar, Previous, Play/Pause, Next, Like, and Loop controls.
  */
 @OptIn(UnstableApi::class)
 class MyTubePlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var hadActiveVideo = false
 
     override fun onCreate() {
         super.onCreate()
         PlaybackController.init(applicationContext)
+        ensureNotificationChannel()
 
         val notificationProvider = DefaultMediaNotificationProvider.Builder(applicationContext)
             .setChannelId(NOTIFICATION_CHANNEL_ID)
@@ -100,14 +117,39 @@ class MyTubePlaybackService : MediaSessionService() {
             .setId("mytube_main_media_session")
             .setSessionActivity(pendingIntent)
             .setCallback(callback)
+            .setBitmapLoader(CoilBitmapLoader(applicationContext, serviceScope))
             .build()
 
+        // Only observe fields that actually affect notification buttons or lifecycle (not position ticks)
         serviceScope.launch {
-            PlaybackController.snapshot.collectLatest { snap ->
-                refreshCustomButtons()
-                if (snap.activeVideo == null) {
-                    stopSelf()
+            PlaybackController.snapshot
+                .map { Triple(it.activeVideo?.videoId, it.loopVideo, it.activeVideo?.title) }
+                .distinctUntilChanged()
+                .collectLatest { (videoId, _, _) ->
+                    if (videoId != null) {
+                        hadActiveVideo = true
+                        refreshCustomButtons()
+                    } else if (hadActiveVideo) {
+                        hadActiveVideo = false
+                        stopSelf()
+                    }
                 }
+        }
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (nm.getNotificationChannel(NOTIFICATION_CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID,
+                    "Video & Audio Playback",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Shows playback controls for the currently playing video"
+                    setShowBadge(false)
+                }
+                nm.createNotificationChannel(channel)
             }
         }
     }
@@ -155,6 +197,45 @@ class MyTubePlaybackService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
         super.onDestroy()
+    }
+
+    private class CoilBitmapLoader(
+        private val context: Context,
+        private val scope: CoroutineScope
+    ) : BitmapLoader {
+        override fun supportsMimeType(mimeType: String): Boolean = true
+
+        override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> {
+            val future = SettableFuture.create<Bitmap>()
+            scope.launch(Dispatchers.IO) {
+                val bmp = runCatching { BitmapFactory.decodeByteArray(data, 0, data.size) }.getOrNull()
+                if (bmp != null) future.set(bmp) else future.setException(IllegalArgumentException("Decode failed"))
+            }
+            return future
+        }
+
+        override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> {
+            val future = SettableFuture.create<Bitmap>()
+            scope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    val req = ImageRequest.Builder(context)
+                        .data(uri)
+                        .size(512, 512)
+                        .allowHardware(false)
+                        .build()
+                    val res = context.imageLoader.execute(req)
+                    (res as? SuccessResult)?.drawable?.let { d ->
+                        (d as? BitmapDrawable)?.bitmap
+                    }
+                }.getOrNull()
+                if (result != null) {
+                    future.set(result)
+                } else {
+                    future.setException(IllegalStateException("Could not load artwork: $uri"))
+                }
+            }
+            return future
+        }
     }
 
     companion object {

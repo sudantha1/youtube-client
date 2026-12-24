@@ -116,4 +116,7 @@ dependencies {
     implementation("androidx.media3:media3-datasource:1.6.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
+
+    // Baseline Profile Installer for ART AOT jank-free 120fps startup & scrolling
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

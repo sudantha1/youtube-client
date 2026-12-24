@@ -622,28 +622,55 @@ object InnerTubeClient {
 
     suspend fun getSearchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
         val clean = query.trim()
-        if (clean.isEmpty()) return@withContext emptyList()
         val encoded = URLEncoder.encode(clean, "UTF-8")
-        val url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=$encoded"
-        val request = Request.Builder()
+        val session = authSession
+        val url = if (session.isLoggedIn) {
+            "https://clients1.google.com/complete/search?client=youtube&gs_ri=youtube&ds=yt&hl=en&q=$encoded"
+        } else {
+            if (clean.isEmpty()) return@withContext emptyList()
+            "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=$encoded"
+        }
+        val reqBuilder = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
+            .header("Origin", "https://www.youtube.com")
+            .header("Referer", "https://www.youtube.com/")
             .get()
-            .build()
+        if (session.isLoggedIn && session.cookies.isNotBlank()) {
+            reqBuilder.header("Cookie", session.cookies)
+        }
 
-        httpClient.newCall(request).execute().use { response ->
+        httpClient.newCall(reqBuilder.build()).execute().use { response ->
             if (!response.isSuccessful) return@withContext emptyList()
-            val body = response.body?.string().orEmpty()
+            val body = response.body?.string().orEmpty().trim()
             if (body.isBlank()) return@withContext emptyList()
-            val root = JSONArray(body)
+            // clients1.google.com may wrap JSONP: window.google.ac.h([...])
+            val jsonStr = if (body.startsWith("[")) {
+                body
+            } else {
+                val start = body.indexOf('[')
+                val end = body.lastIndexOf(']')
+                if (start >= 0 && end > start) body.substring(start, end + 1) else return@withContext emptyList()
+            }
+            val root = runCatching { JSONArray(jsonStr) }.getOrNull() ?: return@withContext emptyList()
             val arr = root.optJSONArray(1) ?: return@withContext emptyList()
             val list = ArrayList<String>(arr.length())
             for (i in 0 until arr.length()) {
-                val item = arr.optString(i).trim()
-                if (item.isNotEmpty()) list.add(item)
+                val elem = arr.opt(i)
+                val item = when (elem) {
+                    is JSONArray -> elem.optString(0).trim()
+                    is String -> elem.trim()
+                    else -> ""
+                }
+                if (item.isNotEmpty() && !list.contains(item)) list.add(item)
             }
             list
         }
+    }
+
+    suspend fun getAccountSearchHistory(): List<String> = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext emptyList()
+        runCatching { getSearchSuggestions("") }.getOrDefault(emptyList())
     }
 
     private fun parseFeedPage(root: JSONObject): FeedPage {
@@ -1168,6 +1195,21 @@ object InnerTubeClient {
                 ?.optJSONArray("thumbnails")
         ).ifBlank {
             readLastThumbnail(obj.optJSONObject("channelThumbnail")?.optJSONArray("thumbnails"))
+        }.ifBlank {
+            readLastThumbnail(
+                obj.optJSONObject("avatar")
+                    ?.optJSONObject("decoratedAvatarViewModel")
+                    ?.optJSONObject("avatar")
+                    ?.optJSONObject("avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+            )
+        }.ifBlank {
+            readLastThumbnail(
+                findObjectByKey(obj, "avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+            )
         }
 
         val isLive = views.contains("watching", ignoreCase = true) ||
@@ -1221,18 +1263,41 @@ object InnerTubeClient {
             }
         }
 
-        val avatarVm = meta.optJSONObject("image")?.optJSONObject("decoratedAvatarViewModel")
+        val imageObj = meta.optJSONObject("image")
+        val avatarVm = imageObj?.optJSONObject("decoratedAvatarViewModel")
         val avatarUrl = readLastThumbnail(
             avatarVm?.optJSONObject("avatar")
                 ?.optJSONObject("avatarViewModel")
                 ?.optJSONObject("image")
                 ?.optJSONArray("sources")
-        )
+        ).ifBlank {
+            readLastThumbnail(
+                imageObj?.optJSONObject("avatarStackViewModel")
+                    ?.optJSONArray("avatars")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+            )
+        }.ifBlank {
+            readLastThumbnail(
+                findObjectByKey(imageObj, "avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+            )
+        }.ifBlank {
+            readLastThumbnail(
+                findObjectByKey(meta, "avatarViewModel")
+                    ?.optJSONObject("image")
+                    ?.optJSONArray("sources")
+            )
+        }
         val avatarBrowse = avatarVm?.optJSONObject("rendererContext")
             ?.optJSONObject("commandContext")
             ?.optJSONObject("onTap")
             ?.optJSONObject("innertubeCommand")
             ?.optJSONObject("browseEndpoint")
+            ?: findObjectByKey(meta, "browseEndpoint")
         val channelId = avatarBrowse?.optString("browseId").orEmpty()
         val canonical = avatarBrowse?.optString("canonicalBaseUrl").orEmpty()
         val realHandle = if (canonical.startsWith("/@")) canonical.substring(1) else ""
@@ -2088,6 +2153,26 @@ object InnerTubeClient {
     private fun findLikeCount(node: Any?): String? {
         when (node) {
             is JSONObject -> {
+                node.optJSONObject("segmentedLikeDislikeButtonViewModel")?.let { vm ->
+                    val title = vm.optJSONObject("likeButtonViewModel")
+                        ?.optJSONObject("likeButtonViewModel")
+                        ?.optJSONObject("toggleButtonViewModel")
+                        ?.optJSONObject("toggleButtonViewModel")
+                        ?.optJSONObject("defaultButtonViewModel")
+                        ?.optJSONObject("buttonViewModel")
+                        ?.optString("title")
+                        .orEmpty()
+                    if (title.isNotBlank() && !title.equals("Like", ignoreCase = true)) {
+                        return title
+                    }
+                }
+                node.optJSONObject("factoidRenderer")?.let { f ->
+                    val label = readText(f.optJSONObject("label"))
+                    if (label.equals("Likes", ignoreCase = true)) {
+                        val v = readText(f.optJSONObject("value"))
+                        if (v.isNotBlank()) return v
+                    }
+                }
                 node.optJSONObject("segmentedLikeCountRenderer")?.let { seg ->
                     val text = seg.optJSONArray("segments")?.optJSONObject(0)
                         ?.optJSONObject("segment")?.optString("text").orEmpty()
@@ -2202,18 +2287,32 @@ object InnerTubeClient {
 
             val pri = findObjectByKey(root, "videoPrimaryInfoRenderer")
             val sec = findObjectByKey(root, "videoSecondaryInfoRenderer")
+            val descHeader = findObjectByKey(root, "videoDescriptionHeaderRenderer")
 
             val viewCountText = pri?.optJSONObject("viewCount")
                 ?.optJSONObject("videoViewCountRenderer")
-                ?.let { readText(it.optJSONObject("viewCount")) }
+                ?.let { readText(it.optJSONObject("viewCount")).ifBlank { readText(it.optJSONObject("shortViewCount")) } }
                 .orEmpty()
-            val publishedText = readText(pri?.optJSONObject("dateText"))
+                .ifBlank { readText(descHeader?.optJSONObject("views")) }
+
+            val exactDateText = readText(pri?.optJSONObject("dateText"))
+                .ifBlank { readText(descHeader?.optJSONObject("publishDate")) }
+                .ifBlank { findDateFactoid(root) }
+            val relativeDateText = readText(pri?.optJSONObject("relativeDateText"))
+            val publishedText = relativeDateText.ifBlank { exactDateText }
+            val publishDateText = exactDateText.ifBlank { relativeDateText }
+
             val title = readText(pri?.optJSONObject("title"))
+                .ifBlank { readText(descHeader?.optJSONObject("title")) }
             val likeCountText = findLikeCount(pri) ?: findLikeCount(root).orEmpty()
 
             var description = readText(sec?.optJSONObject("description"))
             if (description.isBlank()) {
                 description = findObjectByKey(sec, "attributedDescription")
+                    ?.optString("content").orEmpty()
+            }
+            if (description.isBlank()) {
+                description = findObjectByKey(root, "attributedDescriptionBodyText")
                     ?.optString("content").orEmpty()
             }
 
@@ -2223,9 +2322,26 @@ object InnerTubeClient {
                 ?: sec?.optJSONObject("owner")?.optJSONObject("videoOwnerRenderer")
             var channelId = owner?.optString("channelId").orEmpty()
             var channelName = readText(owner?.optJSONObject("title"))
+                .ifBlank { readText(descHeader?.optJSONObject("channel")) }
             var channelAvatar = readLastThumbnail(
                 owner?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
-            )
+            ).ifBlank {
+                readLastThumbnail(
+                    findObjectByKey(owner, "avatarViewModel")
+                        ?.optJSONObject("image")
+                        ?.optJSONArray("sources")
+                )
+            }.ifBlank {
+                readLastThumbnail(
+                    descHeader?.optJSONObject("channelThumbnail")?.optJSONArray("thumbnails")
+                )
+            }.ifBlank {
+                readLastThumbnail(
+                    findObjectByKey(sec, "avatarViewModel")
+                        ?.optJSONObject("image")
+                        ?.optJSONArray("sources")
+                )
+            }
             var subscriberText = readText(owner?.optJSONObject("subscriberCountText"))
             val ownerNav = owner?.optJSONObject("navigationEndpoint")
                 ?.optJSONObject("browseEndpoint")
@@ -2272,29 +2388,25 @@ object InnerTubeClient {
 
             var commentPreview: CommentPreview? = null
             findObjectByKey(root, "commentEntityPayload")?.let { cp ->
-                val text = cp.optString("content").trim().ifBlank {
-                    readText(cp.optJSONObject("content")).trim()
-                }.ifBlank {
-                    readText(cp.optJSONObject("text")).trim()
-                }
-                val author = cp.optJSONObject("properties")
-                    ?.optJSONObject("author")
-                    ?.let { a ->
-                        a.optJSONObject("displayName")?.optString("content").orEmpty()
-                            .ifBlank { readText(a.optJSONObject("name")) }
-                    }
-                    .orEmpty()
+                val props = cp.optJSONObject("properties")
+                val text = props?.optJSONObject("content")?.optString("content").orEmpty().trim()
+                    .ifBlank { cp.optString("content").trim() }
+                    .ifBlank { readText(cp.optJSONObject("content")).trim() }
+                    .ifBlank { readText(cp.optJSONObject("text")).trim() }
+                val authorObj = cp.optJSONObject("author") ?: props?.optJSONObject("author")
+                val author = authorObj?.optString("displayName").orEmpty()
+                    .ifBlank { authorObj?.optJSONObject("displayName")?.optString("content").orEmpty() }
+                    .ifBlank { readText(authorObj?.optJSONObject("name")) }
+                val rawAvatar = authorObj?.optString("avatarThumbnailUrl").orEmpty()
                     .ifBlank {
-                        cp.optJSONObject("author")
-                            ?.optJSONObject("displayName")?.optString("content").orEmpty()
+                        readLastThumbnail(
+                            cp.optJSONObject("avatar")
+                                ?.optJSONObject("image")?.optJSONArray("sources")
+                                ?: authorObj?.optJSONObject("avatar")?.optJSONArray("thumbnails")
+                                ?: cp.optJSONObject("avatar")?.optJSONArray("thumbnails")
+                        )
                     }
-                val avatar = readLastThumbnail(
-                    cp.optJSONObject("avatar")
-                        ?.optJSONObject("image")?.optJSONArray("sources")
-                        ?: cp.optJSONObject("author")
-                            ?.optJSONObject("avatar")?.optJSONArray("thumbnails")
-                        ?: cp.optJSONObject("avatar")?.optJSONArray("thumbnails")
-                )
+                val avatar = if (rawAvatar.startsWith("//")) "https:$rawAvatar" else rawAvatar
                 if (text.isNotBlank()) {
                     commentPreview = CommentPreview(
                         author = author.ifBlank { "Someone" },
@@ -2319,8 +2431,54 @@ object InnerTubeClient {
                 }
             }
 
-            val commentTokens = ArrayList<String>(4)
-            collectContinuationTokens(root, commentTokens, 4)
+            // Locate dedicated comments engagement panel for accurate continuation & Top/Newest sort tokens
+            val commentTokens = ArrayList<String>(6)
+            var commentTopToken: String? = null
+            var commentNewestToken: String? = null
+            var createCommentParams: String? = findObjectByKey(root, "createCommentEndpoint")
+                ?.optString("createCommentParams")
+                ?.takeIf { it.isNotBlank() }
+
+            val commentPanels = ArrayList<JSONObject>(2)
+            collectObjectsByKey(root, "engagementPanelSectionListRenderer", commentPanels)
+            for (panel in commentPanels) {
+                val id = panel.optString("panelIdentifier").ifBlank { panel.optString("targetId") }
+                if (id.contains("comment", ignoreCase = true)) {
+                    if (commentCountText.isBlank()) {
+                        val ctxCount = findObjectByKey(panel, "engagementPanelTitleHeaderRenderer")
+                            ?.optJSONObject("contextualInfo")
+                        commentCountText = readText(ctxCount)
+                    }
+                    findObjectByKey(panel, "sortFilterSubMenuRenderer")?.let { sortMenu ->
+                        val items = sortMenu.optJSONArray("subMenuItems")
+                        if (items != null) {
+                            for (i in 0 until items.length()) {
+                                val item = items.optJSONObject(i) ?: continue
+                                val label = item.optString("title")
+                                val tok = item.optJSONObject("serviceEndpoint")
+                                    ?.optJSONObject("continuationCommand")
+                                    ?.optString("token")
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: continue
+                                when {
+                                    label.contains("Top", ignoreCase = true) -> commentTopToken = tok
+                                    label.contains("Newest", ignoreCase = true) -> commentNewestToken = tok
+                                }
+                                if (!commentTokens.contains(tok)) commentTokens.add(tok)
+                            }
+                        }
+                    }
+                    collectContinuationTokens(panel, commentTokens, 6)
+                    if (createCommentParams.isNullOrBlank()) {
+                        createCommentParams = findObjectByKey(panel, "createCommentEndpoint")
+                            ?.optString("createCommentParams")
+                            ?.takeIf { it.isNotBlank() }
+                    }
+                }
+            }
+            if (commentTokens.isEmpty()) {
+                collectContinuationTokens(root, commentTokens, 4)
+            }
 
             // --- chapters ---
             val chapters = ArrayList<Chapter>(12)
@@ -2371,7 +2529,7 @@ object InnerTubeClient {
                 viewCountText = viewCountText,
                 likeCountText = likeCountText,
                 publishedText = publishedText,
-                publishDateText = "",
+                publishDateText = publishDateText,
                 durationSeconds = 0L,
                 commentCountText = commentCountText,
                 keywords = emptyList(),
@@ -2390,11 +2548,195 @@ object InnerTubeClient {
                 commentPreview = commentPreview,
                 commentCountText = commentCountText,
                 commentTokens = commentTokens,
+                commentTopToken = commentTopToken,
+                commentNewestToken = commentNewestToken,
+                createCommentParams = createCommentParams,
                 transcriptParams = transcriptParams
             )
         }
 
-    private fun collectComments(node: Any?, out: MutableList<CommentItem>, seen: MutableSet<String>) {
+    private fun findDateFactoid(root: JSONObject): String {
+        val factoids = ArrayList<JSONObject>(6)
+        collectObjectsByKey(root, "factoidRenderer", factoids)
+        for (f in factoids) {
+            val label = readText(f.optJSONObject("label"))
+            val value = readText(f.optJSONObject("value"))
+            // Date factoid usually has year like "2025" as label and "Dec 12" as value, or vice versa
+            if (label.matches(Regex("""^\d{4}$""")) && value.isNotBlank()) {
+                return "$value, $label"
+            }
+        }
+        return ""
+    }
+
+    private fun collectObjectsByKey(node: Any?, key: String, out: MutableList<JSONObject>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject(key)?.let { out.add(it) }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    collectObjectsByKey(node.opt(keys.next()), key, out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectObjectsByKey(node.opt(i), key, out)
+                }
+            }
+        }
+    }
+
+    data class CommentsPageResult(
+        val comments: List<CommentItem>,
+        val nextToken: String? = null,
+        val createCommentParams: String? = null
+    )
+
+    private fun parseCommentsResponse(root: JSONObject): CommentsPageResult {
+        val out = ArrayList<CommentItem>(24)
+        val seen = HashSet<String>(24)
+
+        // Map commentKey/commentId -> (replyCount, replyToken, replyParams) from commentThreadRenderer
+        val replyCountById = HashMap<String, String>()
+        val replyTokenById = HashMap<String, String>()
+        val replyParamsById = HashMap<String, String>()
+        val threads = ArrayList<JSONObject>(24)
+        collectObjectsByKey(root, "commentThreadRenderer", threads)
+        for (thread in threads) {
+            val vm = thread.optJSONObject("commentViewModel")?.optJSONObject("commentViewModel")
+            val cid = vm?.optString("commentId").orEmpty()
+                .ifBlank { thread.optJSONObject("comment")?.optJSONObject("commentRenderer")?.optString("commentId").orEmpty() }
+            if (cid.isNotBlank()) {
+                val repliesRenderer = thread.optJSONObject("replies")?.optJSONObject("commentRepliesRenderer")
+                val viewRepliesText = readText(
+                    repliesRenderer?.optJSONObject("viewReplies")
+                        ?.optJSONObject("buttonRenderer")
+                        ?.optJSONObject("text")
+                )
+                if (viewRepliesText.isNotBlank()) replyCountById[cid] = viewRepliesText
+                val rTokens = ArrayList<String>(2)
+                collectContinuationTokens(repliesRenderer, rTokens, 2)
+                rTokens.firstOrNull()?.let { replyTokenById[cid] = it }
+            }
+        }
+
+        // Map commentSurfaceEntityPayload / createCommentReplyEndpoint params by key
+        val surfacePayloads = ArrayList<JSONObject>(24)
+        collectObjectsByKey(root, "commentSurfaceEntityPayload", surfacePayloads)
+        for (sp in surfacePayloads) {
+            val replyParams = findObjectByKey(sp, "createCommentReplyEndpoint")
+                ?.optString("createReplyParams")
+                ?.takeIf { it.isNotBlank() }
+                ?: findObjectByKey(sp, "createCommentReplyDialogEndpoint")
+                    ?.let { dlg ->
+                        findObjectByKey(dlg, "createCommentReplyEndpoint")
+                            ?.optString("createReplyParams")
+                    }
+                    ?.takeIf { it.isNotBlank() }
+            val key = sp.optString("key")
+            if (replyParams != null && key.isNotBlank()) {
+                replyParamsById[key] = replyParams
+            }
+        }
+
+        // Map commentKey -> replySurfaceKey from commentViewModel
+        val vmList = ArrayList<JSONObject>(24)
+        collectObjectsByKey(root, "commentViewModel", vmList)
+        val cidToSurfaceKey = HashMap<String, String>()
+        for (vm in vmList) {
+            val cid = vm.optString("commentId")
+            val sk = vm.optString("commentSurfaceKey")
+            if (cid.isNotBlank() && sk.isNotBlank()) {
+                cidToSurfaceKey[cid] = sk
+            }
+        }
+
+        // 1) Modern YouTube commentEntityPayload (2025/2026 primary format)
+        val payloads = ArrayList<JSONObject>(24)
+        collectObjectsByKey(root, "commentEntityPayload", payloads)
+        for (cp in payloads) {
+            val props = cp.optJSONObject("properties")
+            val cid = props?.optString("commentId").orEmpty().ifBlank { cp.optString("key") }
+            val text = props?.optJSONObject("content")?.optString("content").orEmpty().trim()
+                .ifBlank { readText(cp.optJSONObject("content")).trim() }
+            if (text.isBlank() || !seen.add(cid.ifBlank { text.take(40) })) continue
+
+            val authorObj = cp.optJSONObject("author") ?: props?.optJSONObject("author")
+            val authorName = authorObj?.optString("displayName").orEmpty()
+                .ifBlank { authorObj?.optJSONObject("displayName")?.optString("content").orEmpty() }
+                .ifBlank { "YouTube User" }
+            val rawAvatar = authorObj?.optString("avatarThumbnailUrl").orEmpty()
+                .ifBlank {
+                    readLastThumbnail(
+                        cp.optJSONObject("avatar")
+                            ?.optJSONObject("image")
+                            ?.optJSONArray("sources")
+                    )
+                }
+            val avatar = if (rawAvatar.startsWith("//")) "https:$rawAvatar" else rawAvatar
+            val toolbar = cp.optJSONObject("toolbar")
+            val likes = toolbar?.optString("likeCountNotliked").orEmpty()
+                .ifBlank { toolbar?.optString("likeCountLiked").orEmpty() }
+            val replyCount = replyCountById[cid].orEmpty()
+                .ifBlank {
+                    val rc = toolbar?.optString("replyCount").orEmpty()
+                    if (rc.isNotBlank() && rc != "0") "$rc replies" else ""
+                }
+            val published = props?.optString("publishedTime").orEmpty()
+            val surfaceKey = cidToSurfaceKey[cid].orEmpty()
+            val rParams = replyParamsById[surfaceKey] ?: replyParamsById[cid]
+
+            out.add(
+                CommentItem(
+                    author = authorName,
+                    text = text,
+                    avatarUrl = avatar,
+                    likes = likes,
+                    publishedTime = published,
+                    commentId = cid,
+                    replyCount = replyCount,
+                    replyToken = replyTokenById[cid],
+                    replyParams = rParams,
+                    isCreator = authorObj?.optBoolean("isCreator", false) == true,
+                    isVerified = authorObj?.optBoolean("isVerified", false) == true
+                )
+            )
+        }
+
+        // 2) Legacy commentRenderer fallback
+        if (out.isEmpty()) {
+            collectLegacyComments(root, out, seen)
+        }
+
+        val createParams = findObjectByKey(root, "createCommentEndpoint")
+            ?.optString("createCommentParams")
+            ?.takeIf { it.isNotBlank() }
+
+        // Next page continuation token (from the last continuationItemRenderer at top level)
+        var nextToken: String? = null
+        val contItems = ArrayList<JSONObject>(8)
+        collectObjectsByKey(root, "continuationItemRenderer", contItems)
+        for (ci in contItems) {
+            val trigger = ci.optString("trigger")
+            val tok = ci.optJSONObject("continuationEndpoint")
+                ?.optJSONObject("continuationCommand")
+                ?.optString("token")
+                ?.takeIf { it.isNotBlank() }
+            if (tok != null && (trigger == "CONTINUATION_TRIGGER_ON_ITEM_SHOWN" || nextToken == null)) {
+                if (!replyTokenById.values.contains(tok)) {
+                    nextToken = tok
+                }
+            }
+        }
+
+        return CommentsPageResult(
+            comments = out,
+            nextToken = nextToken,
+            createCommentParams = createParams
+        )
+    }
+
+    private fun collectLegacyComments(node: Any?, out: MutableList<CommentItem>, seen: MutableSet<String>) {
         when (node) {
             is JSONObject -> {
                 node.optJSONObject("commentRenderer")?.let { cr ->
@@ -2411,7 +2753,8 @@ object InnerTubeClient {
                                         ?.optJSONArray("thumbnails")
                                 ),
                                 likes = readText(cr.optJSONObject("voteCount")),
-                                publishedTime = readText(cr.optJSONObject("publishedTimeText"))
+                                publishedTime = readText(cr.optJSONObject("publishedTimeText")),
+                                commentId = id
                             )
                         )
                     }
@@ -2419,20 +2762,20 @@ object InnerTubeClient {
                 }
                 val keys = node.keys()
                 while (keys.hasNext()) {
-                    collectComments(node.opt(keys.next()), out, seen)
+                    collectLegacyComments(node.opt(keys.next()), out, seen)
                 }
             }
             is JSONArray -> {
                 for (i in 0 until node.length()) {
-                    collectComments(node.opt(i), out, seen)
+                    collectLegacyComments(node.opt(i), out, seen)
                 }
             }
         }
     }
 
-    suspend fun getComments(tokens: List<String>): List<CommentItem> =
+    suspend fun getCommentsPage(tokens: List<String>): CommentsPageResult =
         withContext(Dispatchers.IO) {
-            if (tokens.isEmpty()) return@withContext emptyList()
+            if (tokens.isEmpty()) return@withContext CommentsPageResult(emptyList())
             for (token in tokens) {
                 val payload = JSONObject()
                     .put("context", buildContext())
@@ -2440,12 +2783,69 @@ object InnerTubeClient {
                 val root = runCatching {
                     postJson("$BASE_URL/next?prettyPrint=false", payload)
                 }.getOrNull() ?: continue
-                val out = ArrayList<CommentItem>(20)
-                val seen = HashSet<String>(20)
-                collectComments(root, out, seen)
-                if (out.isNotEmpty()) return@withContext out
+                val res = parseCommentsResponse(root)
+                if (res.comments.isNotEmpty() || !res.createCommentParams.isNullOrBlank()) {
+                    return@withContext res
+                }
             }
-            emptyList()
+            CommentsPageResult(emptyList())
+        }
+
+    suspend fun getComments(tokens: List<String>): List<CommentItem> =
+        getCommentsPage(tokens).comments
+
+    suspend fun getCommentReplies(replyToken: String): List<CommentItem> =
+        withContext(Dispatchers.IO) {
+            if (replyToken.isBlank()) return@withContext emptyList()
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("continuation", replyToken)
+            val root = runCatching {
+                postJson("$BASE_URL/next?prettyPrint=false", payload)
+            }.getOrNull() ?: return@withContext emptyList()
+            parseCommentsResponse(root).comments
+        }
+
+    suspend fun createComment(createCommentParams: String, commentText: String): CommentItem =
+        withContext(Dispatchers.IO) {
+            if (!authSession.isLoggedIn) throw IOException("Sign in to post comments")
+            val clean = commentText.trim()
+            if (clean.isEmpty()) throw IOException("Comment cannot be empty")
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("createCommentParams", createCommentParams)
+                .put("commentText", clean)
+            val root = postJson("$BASE_URL/comment/create_comment?prettyPrint=false", payload)
+            val parsed = parseCommentsResponse(root).comments.firstOrNull()
+            parsed ?: CommentItem(
+                author = authSession.accountName.ifBlank { "You" },
+                text = clean,
+                avatarUrl = authSession.avatarUrl,
+                likes = "",
+                publishedTime = "Just now",
+                commentId = "local_${System.currentTimeMillis()}"
+            )
+        }
+
+    suspend fun createCommentReply(createReplyParams: String, replyText: String): CommentItem =
+        withContext(Dispatchers.IO) {
+            if (!authSession.isLoggedIn) throw IOException("Sign in to reply to comments")
+            val clean = replyText.trim()
+            if (clean.isEmpty()) throw IOException("Reply cannot be empty")
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("createReplyParams", createReplyParams)
+                .put("commentText", clean)
+            val root = postJson("$BASE_URL/comment/create_comment_reply?prettyPrint=false", payload)
+            val parsed = parseCommentsResponse(root).comments.firstOrNull()
+            parsed ?: CommentItem(
+                author = authSession.accountName.ifBlank { "You" },
+                text = clean,
+                avatarUrl = authSession.avatarUrl,
+                likes = "",
+                publishedTime = "Just now",
+                commentId = "local_reply_${System.currentTimeMillis()}"
+            )
         }
 
     private fun collectTranscriptSegments(node: Any?, out: MutableList<TranscriptSegment>) {
@@ -2596,10 +2996,68 @@ object InnerTubeClient {
         }
         val payload = JSONObject()
             .put("context", buildContext())
-            .put("videoId", videoId)
+            .put("target", JSONObject().put("videoId", videoId))
         if (!params.isNullOrBlank()) payload.put("params", params)
         postJson("$BASE_URL/$endpoint?prettyPrint=false", payload)
         true
+    }
+
+    suspend fun editPlaylist(
+        playlistId: String,
+        videoId: String,
+        add: Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!authSession.isLoggedIn) return@withContext false
+        val cleanPid = playlistId.removePrefix("VL")
+        val actionObj = JSONObject().apply {
+            if (add) {
+                put("action", "ACTION_ADD_VIDEO")
+                put("addedVideoId", videoId)
+            } else {
+                put("action", "ACTION_REMOVE_VIDEO_BY_VIDEO_ID")
+                put("removedVideoId", videoId)
+            }
+        }
+        val payload = JSONObject()
+            .put("context", buildContext())
+            .put("playlistId", cleanPid)
+            .put("actions", JSONArray().put(actionObj))
+        postJson("$BASE_URL/browse/edit_playlist?prettyPrint=false", payload)
+        true
+    }
+
+    suspend fun reportWatchHistory(videoId: String): Boolean = withContext(Dispatchers.IO) {
+        val session = authSession
+        if (!session.isLoggedIn || videoId.length != 11) return@withContext false
+        runCatching {
+            val payload = JSONObject()
+                .put("context", buildContext())
+                .put("videoId", videoId)
+            val root = postJson("$BASE_URL/player?prettyPrint=false", payload)
+            val playbackUrl = root.optJSONObject("playbackTracking")
+                ?.optJSONObject("videostatsPlaybackUrl")
+                ?.optString("baseUrl")
+                ?.takeIf { it.isNotBlank() }
+                ?: return@runCatching false
+
+            val cpn = buildString(16) {
+                val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+                repeat(16) { append(chars.random()) }
+            }
+            val sep = if (playbackUrl.contains("?")) "&" else "?"
+            val finalUrl = "${playbackUrl}${sep}cpn=$cpn&ver=2&c=WEB&cver=$CLIENT_VERSION"
+            val req = Request.Builder()
+                .url(finalUrl)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", "https://www.youtube.com")
+                .header("Referer", "https://www.youtube.com/watch?v=$videoId")
+                .apply {
+                    if (session.cookies.isNotBlank()) header("Cookie", session.cookies)
+                }
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
     }
 
     private fun readText(obj: JSONObject?): String {

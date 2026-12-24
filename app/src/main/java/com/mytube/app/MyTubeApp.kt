@@ -3,6 +3,7 @@ package com.mytube.app
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.StrictMode
 import android.webkit.WebView
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -27,6 +28,23 @@ class MyTubeApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .build()
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects()
+                    .detectActivityLeaks()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         OkHttp.initialize(this)
         NetworkClient.init(applicationContext)
         if (currentProcessName() == "$packageName:potoken") {
@@ -40,18 +58,19 @@ class MyTubeApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .okHttpClient { NetworkClient.sharedOkHttpClient }
+            .allowRgb565(true)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.22)
+                    .maxSizePercent(0.25)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(File(cacheDir, "mytube_image_cache"))
-                    .maxSizeBytes(64L * 1024L * 1024L)
+                    .maxSizeBytes(128L * 1024L * 1024L)
                     .build()
             }
-            .crossfade(140)
+            .crossfade(120)
             .respectCacheHeaders(false)
             .build()
     }

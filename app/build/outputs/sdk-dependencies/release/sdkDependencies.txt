@@ -683,10 +683,10 @@ library {
   maven_library {
     groupId: "androidx.profileinstaller"
     artifactId: "profileinstaller"
-    version: "1.4.0"
+    version: "1.4.1"
   }
   digests {
-    sha256: "\325\002\024\037\314\351\002C\017b\266t\303*\354\320\367Rb\347\356,\321\\t\255\266\027\315\023\023\n"
+    sha256: "\265\031\3711}\355\036,\034)\223\003\214\006\222\343\r\243&\312\231\t}\2231\377-:Xa\244("
   }
   repo_index {
   }
@@ -3462,6 +3462,7 @@ module_dependencies {
   dependency_index: 170
   dependency_index: 172
   dependency_index: 181
+  dependency_index: 60
 }
 repositories {
   maven_repo {

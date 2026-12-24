@@ -42,6 +42,13 @@ data class PlayerUiState(
     val commentPreview: CommentPreview? = null,
     val comments: List<CommentItem> = emptyList(),
     val isLoadingComments: Boolean = false,
+    val isLoadingMoreComments: Boolean = false,
+    val hasMoreComments: Boolean = false,
+    val commentSort: String = "TOP",
+    val repliesByCommentId: Map<String, List<CommentItem>> = emptyMap(),
+    val loadingRepliesFor: Set<String> = emptySet(),
+    val isPostingComment: Boolean = false,
+    val canPostComments: Boolean = false,
     val transcript: List<TranscriptSegment> = emptyList(),
     val isLoadingTranscript: Boolean = false,
     val channelAbout: ChannelAbout? = null,
@@ -90,6 +97,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var transcriptJob: Job? = null
     private var aboutJob: Job? = null
     private var commentTokens: List<String> = emptyList()
+    private var commentTopToken: String? = null
+    private var commentNewestToken: String? = null
+    private var nextCommentsToken: String? = null
+    private var createCommentParams: String? = null
     private var transcriptParams: String? = null
 
     init {
@@ -146,6 +157,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         transcriptJob?.cancel()
         aboutJob?.cancel()
         commentTokens = emptyList()
+        commentTopToken = null
+        commentNewestToken = null
+        nextCommentsToken = null
+        createCommentParams = null
         transcriptParams = null
 
         val cachedWatch = FeedCacheStore.getWatchPage(video.videoId)
@@ -163,6 +178,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 commentPreview = cachedWatch?.commentPreview,
                 comments = emptyList(),
                 isLoadingComments = false,
+                isLoadingMoreComments = false,
+                hasMoreComments = false,
+                commentSort = "TOP",
+                repliesByCommentId = emptyMap(),
+                loadingRepliesFor = emptySet(),
+                canPostComments = !cachedWatch?.createCommentParams.isNullOrBlank(),
                 transcript = emptyList(),
                 isLoadingTranscript = false,
                 channelAbout = null,
@@ -175,8 +196,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
 
-        if (cachedWatch != null) {
+        if (cachedWatch != null && !cachedWatch.details?.likeCountText.isNullOrBlank() && !cachedWatch.details?.publishDateText.isNullOrBlank()) {
             commentTokens = cachedWatch.commentTokens
+            commentTopToken = cachedWatch.commentTopToken
+            commentNewestToken = cachedWatch.commentNewestToken
+            createCommentParams = cachedWatch.createCommentParams
             transcriptParams = cachedWatch.transcriptParams
             PlaybackController.setUpNextQueue(cachedWatch.related)
             return
@@ -188,6 +212,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 FeedCacheStore.putWatchPage(video.videoId, page)
                 val merged = mergeSeedWithPage(video, page)
                 commentTokens = page.commentTokens
+                commentTopToken = page.commentTopToken
+                commentNewestToken = page.commentNewestToken
+                createCommentParams = page.createCommentParams
                 transcriptParams = page.transcriptParams
 
                 val enrichedSeed = video.copy(
@@ -214,6 +241,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             ?: chaptersFromDescriptionFallback(merged),
                         commentCountText = merged.commentCountText.ifBlank { page.commentCountText },
                         commentPreview = page.commentPreview,
+                        canPostComments = !page.createCommentParams.isNullOrBlank() || s.canPostComments,
                         isSubscribed = merged.isSubscribed
                     )
                 }
@@ -351,6 +379,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val saved = LocalLibraryStore.toggleWatchLater(video)
         _state.update { it.copy(isSavedWatchLater = saved) }
         onResult(if (saved) "Saved to Watch later" else "Removed from Watch later")
+        viewModelScope.launch {
+            runCatching { InnerTubeClient.editPlaylist("WL", video.videoId, saved) }
+        }
     }
 
     fun toggleLike() {
@@ -413,7 +444,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             result.onSuccess {
                 onResult(if (!wasSubscribed) "Subscribed" else "Unsubscribed")
             }.onFailure {
-                // Keep local toggle responsive when signed out while informing user gently
                 onResult(if (!wasSubscribed) "Subscribed locally (sign in to sync)" else "Unsubscribed")
             }
         }
@@ -436,22 +466,144 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    fun loadComments() {
+    fun loadComments(forceReload: Boolean = false) {
         if (_state.value.isLoadingComments) return
-        if (_state.value.comments.isNotEmpty()) return
+        if (!forceReload && _state.value.comments.isNotEmpty()) return
+        commentsJob?.cancel()
         commentsJob = viewModelScope.launch {
             _state.update { it.copy(isLoadingComments = true) }
             if (commentTokens.isEmpty()) {
                 val page = runCatching { InnerTubeClient.getWatchPage(_state.value.videoId) }.getOrNull()
                 if (page != null) {
                     commentTokens = page.commentTokens
+                    commentTopToken = page.commentTopToken
+                    commentNewestToken = page.commentNewestToken
+                    if (!page.createCommentParams.isNullOrBlank()) {
+                        createCommentParams = page.createCommentParams
+                    }
                 }
             }
-            val list = runCatching {
-                InnerTubeClient.getComments(commentTokens)
-            }.getOrDefault(emptyList())
+            val activeSort = _state.value.commentSort
+            val orderedTokens = buildList {
+                if (activeSort == "NEWEST" && !commentNewestToken.isNullOrBlank()) {
+                    add(commentNewestToken!!)
+                } else if (!commentTopToken.isNullOrBlank()) {
+                    add(commentTopToken!!)
+                }
+                commentTokens.forEach { if (!contains(it)) add(it) }
+            }
+            val result = runCatching {
+                InnerTubeClient.getCommentsPage(orderedTokens)
+            }.getOrDefault(InnerTubeClient.CommentsPageResult(emptyList()))
+            nextCommentsToken = result.nextToken
+            if (!result.createCommentParams.isNullOrBlank()) {
+                createCommentParams = result.createCommentParams
+            }
             _state.update {
-                it.copy(comments = list, isLoadingComments = false)
+                it.copy(
+                    comments = result.comments,
+                    isLoadingComments = false,
+                    hasMoreComments = !result.nextToken.isNullOrBlank(),
+                    canPostComments = !createCommentParams.isNullOrBlank()
+                )
+            }
+        }
+    }
+
+    fun setCommentSort(sort: String) {
+        if (_state.value.commentSort == sort) return
+        _state.update { it.copy(commentSort = sort, comments = emptyList(), repliesByCommentId = emptyMap()) }
+        loadComments(forceReload = true)
+    }
+
+    fun loadMoreComments() {
+        val tok = nextCommentsToken ?: return
+        if (_state.value.isLoadingMoreComments || _state.value.isLoadingComments) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingMoreComments = true) }
+            val result = runCatching {
+                InnerTubeClient.getCommentsPage(listOf(tok))
+            }.getOrDefault(InnerTubeClient.CommentsPageResult(emptyList()))
+            nextCommentsToken = result.nextToken
+            _state.update { s ->
+                val seen = s.comments.mapTo(HashSet()) { it.commentId.ifBlank { it.text.take(40) } }
+                val fresh = result.comments.filter { seen.add(it.commentId.ifBlank { it.text.take(40) }) }
+                s.copy(
+                    comments = s.comments + fresh,
+                    isLoadingMoreComments = false,
+                    hasMoreComments = !result.nextToken.isNullOrBlank() && fresh.isNotEmpty()
+                )
+            }
+        }
+    }
+
+    fun loadReplies(comment: CommentItem) {
+        val cid = comment.commentId.ifBlank { return }
+        val tok = comment.replyToken ?: return
+        if (_state.value.loadingRepliesFor.contains(cid)) return
+        if (_state.value.repliesByCommentId[cid]?.isNotEmpty() == true) return
+        viewModelScope.launch {
+            _state.update { it.copy(loadingRepliesFor = it.loadingRepliesFor + cid) }
+            val replies = runCatching { InnerTubeClient.getCommentReplies(tok) }.getOrDefault(emptyList())
+            _state.update { s ->
+                s.copy(
+                    loadingRepliesFor = s.loadingRepliesFor - cid,
+                    repliesByCommentId = s.repliesByCommentId + (cid to replies)
+                )
+            }
+        }
+    }
+
+    fun postComment(text: String, onResult: (String) -> Unit) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val params = createCommentParams
+        if (params.isNullOrBlank()) {
+            onResult("Sign in to your YouTube account to post comments")
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(isPostingComment = true) }
+            val res = runCatching { InnerTubeClient.createComment(params, clean) }
+            res.onSuccess { posted ->
+                _state.update { s ->
+                    s.copy(
+                        isPostingComment = false,
+                        comments = listOf(posted) + s.comments
+                    )
+                }
+                onResult("Comment posted")
+            }.onFailure { err ->
+                _state.update { it.copy(isPostingComment = false) }
+                onResult(err.message ?: "Could not post comment")
+            }
+        }
+    }
+
+    fun postReply(parent: CommentItem, text: String, onResult: (String) -> Unit) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val params = parent.replyParams
+        if (params.isNullOrBlank()) {
+            onResult("Sign in to reply to comments")
+            return
+        }
+        val cid = parent.commentId
+        viewModelScope.launch {
+            _state.update { it.copy(isPostingComment = true) }
+            val res = runCatching { InnerTubeClient.createCommentReply(params, clean) }
+            res.onSuccess { posted ->
+                _state.update { s ->
+                    val existing = s.repliesByCommentId[cid].orEmpty()
+                    s.copy(
+                        isPostingComment = false,
+                        repliesByCommentId = s.repliesByCommentId + (cid to (existing + posted))
+                    )
+                }
+                onResult("Reply posted")
+            }.onFailure { err ->
+                _state.update { it.copy(isPostingComment = false) }
+                onResult(err.message ?: "Could not post reply")
             }
         }
     }

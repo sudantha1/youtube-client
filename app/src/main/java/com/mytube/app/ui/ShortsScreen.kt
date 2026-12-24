@@ -574,19 +574,80 @@ fun ShortsScreen(
 
             Spacer(modifier = Modifier.width(6.dp))
 
+            var showShortsMenu by remember { mutableStateOf(false) }
             IconButton(
-                onClick = onRefresh,
+                onClick = { showShortsMenu = true },
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.36f))
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Refresh Shorts",
+                    imageVector = AppIcons.MoreVert,
+                    contentDescription = "More options",
                     tint = Color.White,
                     modifier = Modifier.size(21.dp)
                 )
+            }
+
+            if (showShortsMenu) {
+                val activeItem = shorts.firstOrNull { it.videoId == activePlayingShortId } ?: shorts.firstOrNull()
+                ModalBottomSheet(
+                    onDismissRequest = { showShortsMenu = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Color(0xFF1F1F1F)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(bottom = 14.dp)
+                    ) {
+                        val menuRows = listOf(
+                            Triple(Icons.Rounded.Refresh, "Refresh Shorts feed", "REFRESH"),
+                            Triple(Icons.Rounded.Bookmark, if (activeItem != null && LocalLibraryStore.isShortSaved(activeItem.videoId)) "Remove from Saved Shorts" else "Save to Saved Shorts", "SAVE"),
+                            Triple(Icons.AutoMirrored.Rounded.VolumeUp, if (isMuted) "Unmute audio" else "Mute audio", "MUTE"),
+                            Triple(Icons.Rounded.FastForward, if (isSpeedBoost) "Normal speed (1x)" else "2x playback speed", "SPEED")
+                        )
+                        menuRows.forEach { (icon, label, action) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showShortsMenu = false
+                                        when (action) {
+                                            "REFRESH" -> onRefresh()
+                                            "SAVE" -> activeItem?.let { item ->
+                                                val saved = LocalLibraryStore.toggleSavedShort(item)
+                                                onActionMessage(if (saved) "Saved to Saved Shorts" else "Removed from Saved Shorts")
+                                            }
+                                            "MUTE" -> isMuted = !isMuted
+                                            "SPEED" -> {
+                                                isSpeedBoost = !isSpeedBoost
+                                                shortsPlayer.playbackParameters = PlaybackParameters(if (isSpeedBoost) 2.0f else 1.0f)
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(
+                                    text = label,
+                                    color = Color.White,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

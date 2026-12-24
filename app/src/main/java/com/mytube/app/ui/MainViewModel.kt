@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.mytube.app.data.auth.AuthSession
 import com.mytube.app.data.auth.AuthStore
 import com.mytube.app.data.cache.FeedCacheStore
+import com.mytube.app.data.cache.LocalLibraryStore
 import com.mytube.app.data.innertube.ChannelSortMode
 import com.mytube.app.data.innertube.CommunityPost
 import com.mytube.app.data.innertube.FeedChip
@@ -25,6 +26,7 @@ import com.mytube.app.data.stream.MyTubeStreamEngine
 import com.mytube.app.player.PlaybackController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -288,6 +290,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         channels = if (guide.channels.isNotEmpty()) guide.channels else it.channels,
                         playlists = if (it.playlists.isEmpty()) guide.playlists else it.playlists
                     )
+                }
+            }
+        }
+        // Sync YouTube Account Search History
+        viewModelScope.launch {
+            val remoteSearches = runCatching { InnerTubeClient.getAccountSearchHistory() }.getOrDefault(emptyList())
+            if (remoteSearches.isNotEmpty()) {
+                val merged = (remoteSearches + _uiState.value.recentSearches)
+                    .distinctBy { it.lowercase() }
+                    .take(20)
+                _uiState.update { it.copy(recentSearches = merged) }
+                withContext(Dispatchers.IO) { saveRecentSearches(merged) }
+            }
+        }
+        // Sync YouTube Account Watch History, Liked Videos, Watch Later, Saved Shorts & Playlists
+        viewModelScope.launch {
+            val historyDeferred = async { runCatching { InnerTubeClient.getHistoryPage() }.getOrNull() }
+            val likedDeferred = async { runCatching { InnerTubeClient.getPlaylistPage("LL") }.getOrNull() }
+            val wlDeferred = async { runCatching { InnerTubeClient.getPlaylistPage("WL") }.getOrNull() }
+            val playlistsDeferred = async { runCatching { InnerTubeClient.getLibraryPlaylists() }.getOrDefault(emptyList()) }
+
+            historyDeferred.await()?.videos?.takeIf { it.isNotEmpty() }?.let {
+                LocalLibraryStore.mergeAccountHistory(it)
+            }
+            likedDeferred.await()?.videos?.takeIf { it.isNotEmpty() }?.let {
+                LocalLibraryStore.mergeAccountLiked(it)
+            }
+            wlDeferred.await()?.videos?.takeIf { it.isNotEmpty() }?.let {
+                LocalLibraryStore.mergeAccountWatchLater(it)
+            }
+            val playlists = playlistsDeferred.await()
+            if (playlists.isNotEmpty()) {
+                _uiState.update { it.copy(playlists = playlists) }
+                // Check for Saved Shorts playlist if present on the user's YouTube account
+                val savedShortsPl = playlists.firstOrNull {
+                    it.title.contains("Saved Shorts", ignoreCase = true) || it.playlistId.equals("SS", ignoreCase = true)
+                }
+                if (savedShortsPl != null) {
+                    val shortsPage = runCatching { InnerTubeClient.getPlaylistPage(savedShortsPl.playlistId) }.getOrNull()
+                    val shortsItems = (shortsPage?.videos.orEmpty() + shortsPage?.shorts.orEmpty())
+                    if (shortsItems.isNotEmpty()) {
+                        LocalLibraryStore.mergeAccountSavedShorts(shortsItems)
+                    }
                 }
             }
         }

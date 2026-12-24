@@ -103,6 +103,7 @@ import com.mytube.app.data.innertube.QualityOption
 import com.mytube.app.data.innertube.RelatedTab
 import com.mytube.app.data.innertube.SubscribedChannel
 import com.mytube.app.data.innertube.VideoItem
+import com.mytube.app.player.PlaybackController
 import com.mytube.app.ui.components.AccentRed
 import com.mytube.app.ui.components.AppIcons
 import com.mytube.app.ui.components.BgDark
@@ -801,16 +802,20 @@ fun PlayerScreen(
                                         )
                                     }
                                 } else {
+                                    val liveProg by PlaybackController.progress.collectAsState()
+                                    val livePosMs = liveProg.positionMs.takeIf { it > 0L } ?: state.positionMs
+                                    val liveDurMs = liveProg.durationMs.takeIf { it > 0L } ?: state.durationMs
                                     Text(
-                                        text = "${formatTime(state.positionMs)} / ${formatTime(state.durationMs)}",
+                                        text = "${formatTime(livePosMs)} / ${formatTime(liveDurMs)}",
                                         color = Color.White,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
 
+                                val liveChapProg by PlaybackController.progress.collectAsState()
                                 val currentChapter = state.chapters
-                                    .lastOrNull { it.startMs <= state.positionMs }
+                                    .lastOrNull { it.startMs <= (liveChapProg.positionMs.takeIf { p -> p > 0L } ?: state.positionMs) }
                                 if (state.chapters.isNotEmpty()) {
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Box {
@@ -877,10 +882,12 @@ fun PlayerScreen(
                                 )
                             }
 
+                            val liveProgSlider by PlaybackController.progress.collectAsState()
                             var dragProgress by remember { mutableStateOf<Float?>(null) }
-                            val safeDuration = state.durationMs
+                            val safeDuration = liveProgSlider.durationMs.takeIf { it > 0L } ?: state.durationMs
+                            val safePos = liveProgSlider.positionMs.takeIf { it > 0L } ?: state.positionMs
                             val baseProgress = if (safeDuration > 0) {
-                                (state.positionMs.toFloat() / safeDuration).coerceIn(0f, 1f)
+                                (safePos.toFloat() / safeDuration).coerceIn(0f, 1f)
                             } else 0f
                             val shownProgress = dragProgress ?: baseProgress
 
@@ -1164,7 +1171,12 @@ fun PlayerScreen(
             PlayerSheet.COMMENTS -> CommentsSheet(
                 state = state,
                 onDismiss = { sheet = PlayerSheet.NONE },
-                onRetry = vm::loadComments
+                onRetry = { vm.loadComments(forceReload = true) },
+                onSortChange = vm::setCommentSort,
+                onLoadMore = vm::loadMoreComments,
+                onLoadReplies = vm::loadReplies,
+                onPostComment = { text -> vm.postComment(text, onMessage) },
+                onPostReply = { parent, text -> vm.postReply(parent, text, onMessage) }
             )
 
             PlayerSheet.NONE -> Unit

@@ -67,7 +67,13 @@ data class CommentItem(
     val text: String,
     val avatarUrl: String,
     val likes: String,
-    val publishedTime: String
+    val publishedTime: String,
+    val commentId: String = "",
+    val replyCount: String = "",
+    val replyToken: String? = null,
+    val replyParams: String? = null,
+    val isCreator: Boolean = false,
+    val isVerified: Boolean = false
 )
 
 @Immutable
@@ -139,6 +145,9 @@ data class WatchPageData(
     val commentPreview: CommentPreview? = null,
     val commentCountText: String = "",
     val commentTokens: List<String> = emptyList(),
+    val commentTopToken: String? = null,
+    val commentNewestToken: String? = null,
+    val createCommentParams: String? = null,
     val transcriptParams: String? = null
 )
 

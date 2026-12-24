@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -709,8 +712,16 @@ private fun NotificationRow(
 fun CommentsSheet(
     state: PlayerUiState,
     onDismiss: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onSortChange: (String) -> Unit = {},
+    onLoadMore: () -> Unit = {},
+    onLoadReplies: (com.mytube.app.data.innertube.CommentItem) -> Unit = {},
+    onPostComment: (String) -> Unit = {},
+    onPostReply: (com.mytube.app.data.innertube.CommentItem, String) -> Unit = { _, _ -> }
 ) {
+    var draftText by remember { mutableStateOf("") }
+    var replyingTo by remember { mutableStateOf<com.mytube.app.data.innertube.CommentItem?>(null) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -720,16 +731,19 @@ fun CommentsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
             SheetHandle()
             Row(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Comments",
                     color = Color.White,
-                    fontSize = 18.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold
                 )
                 if (state.commentCountText.isNotBlank()) {
@@ -737,18 +751,56 @@ fun CommentsSheet(
                     Text(
                         text = state.commentCountText.replace(Regex("^Comments\\s*"), ""),
                         color = TextMuted,
-                        fontSize = 16.sp
+                        fontSize = 15.5.sp
                     )
                 }
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = "Close comments",
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss)
+                        .padding(6.dp)
+                )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+
+            // Top / Newest Sort Chips (Official YouTube style)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("TOP" to "Top", "NEWEST" to "Newest").forEach { (key, label) ->
+                    val selected = state.commentSort == key
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color.White else Color(0xFF272727))
+                            .clickable { onSortChange(key) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) Color.Black else Color.White,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
             when {
                 state.isLoadingComments -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(160.dp),
+                            .height(220.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
@@ -760,16 +812,59 @@ fun CommentsSheet(
                 }
 
                 state.comments.isNotEmpty() -> {
-                    Column(
+                    LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 440.dp)
-                            .verticalScroll(rememberScrollState())
+                            .heightIn(max = 420.dp)
                     ) {
-                        state.comments.forEach { comment ->
-                            CommentRow(comment)
+                        items(
+                            items = state.comments,
+                            key = { it.commentId.ifBlank { "${it.author}:${it.text.hashCode()}" } },
+                            contentType = { "comment_item" }
+                        ) { comment ->
+                            val cid = comment.commentId
+                            val replies = state.repliesByCommentId[cid].orEmpty()
+                            val loadingReplies = state.loadingRepliesFor.contains(cid)
+                            CommentRow(
+                                comment = comment,
+                                replies = replies,
+                                isLoadingReplies = loadingReplies,
+                                onLoadReplies = { onLoadReplies(comment) },
+                                onReplyClick = { replyingTo = comment }
+                            )
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
+                        if (state.hasMoreComments) {
+                            item(key = "load_more_comments") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (state.isLoadingMoreComments) {
+                                        CircularProgressIndicator(
+                                            color = AccentRed,
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Load more comments",
+                                            color = Color(0xFF3EA6FF),
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .clickable(onClick = onLoadMore)
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item(key = "comments_bottom_space") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
                     }
                 }
 
@@ -777,11 +872,11 @@ fun CommentsSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                            .padding(horizontal = 20.dp, vertical = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Comments could not be loaded",
+                            text = "No comments yet or comments unavailable",
                             color = TextMuted,
                             fontSize = 14.sp
                         )
@@ -799,61 +894,294 @@ fun CommentsSheet(
                     }
                 }
             }
+
+            // Bottom Comment / Reply Composer Bar (matches YouTube screenshot)
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            if (replyingTo != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF1A1A1A))
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Replying to ${replyingTo?.author.orEmpty()}",
+                        color = Color(0xFF3EA6FF),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Cancel",
+                        color = TextMuted,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier
+                            .clickable { replyingTo = null }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SheetBg)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF272727))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (draftText.isEmpty()) {
+                        Text(
+                            text = if (replyingTo != null) "Add a reply..." else "Add a comment...",
+                            color = TextMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = draftText,
+                        onValueChange = { draftText = it },
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = Color.White,
+                            fontSize = 14.sp
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                val canSend = draftText.isNotBlank() && !state.isPostingComment
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (canSend) Color(0xFF3EA6FF) else Color(0xFF272727))
+                        .clickable(enabled = canSend) {
+                            val textToSend = draftText.trim()
+                            val targetReply = replyingTo
+                            draftText = ""
+                            replyingTo = null
+                            if (targetReply != null) {
+                                onPostReply(targetReply, textToSend)
+                            } else {
+                                onPostComment(textToSend)
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    if (state.isPostingComment) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "Post",
+                            color = if (canSend) Color.Black else TextMuted,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun CommentRow(comment: com.mytube.app.data.innertube.CommentItem) {
-    Row(
+private fun CommentRow(
+    comment: com.mytube.app.data.innertube.CommentItem,
+    replies: List<com.mytube.app.data.innertube.CommentItem>,
+    isLoadingReplies: Boolean,
+    onLoadReplies: () -> Unit,
+    onReplyClick: () -> Unit
+) {
+    var repliesExpanded by remember(comment.commentId) { mutableStateOf(false) }
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = 18.dp, vertical = 9.dp)
     ) {
-        if (comment.avatarUrl.isNotBlank()) {
-            AsyncImage(
-                model = comment.avatarUrl,
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(PillBg)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = comment.author,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = comment.text,
-                color = Color.White,
-                fontSize = 14.sp,
-                lineHeight = 19.sp
-            )
-            val meta = listOf(comment.likes, comment.publishedTime)
-                .filter { it.isNotBlank() }
-                .joinToString("  •  ")
-            if (meta.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = meta,
-                    color = TextMuted,
-                    fontSize = 12.sp
+        Row(modifier = Modifier.fillMaxWidth()) {
+            if (comment.avatarUrl.isNotBlank()) {
+                AsyncImage(
+                    model = comment.avatarUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(PillBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = comment.author.removePrefix("@").take(1).uppercase().ifBlank { "Y" },
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = comment.author,
+                        color = if (comment.isCreator) Color.Black else Color(0xFFCCCCCC),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (comment.isCreator) {
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White)
+                                .padding(horizontal = 7.dp, vertical = 1.dp)
+                        } else Modifier
+                    )
+                    if (comment.publishedTime.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "• ${comment.publishedTime}",
+                            color = TextMuted,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = comment.text,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.ThumbUp,
+                            contentDescription = "Likes",
+                            tint = TextMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        if (comment.likes.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = comment.likes,
+                                color = TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Reply",
+                        color = TextMuted,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onReplyClick)
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+
+                // Expandable Replies Button + Thread
+                if (comment.replyCount.isNotBlank() || replies.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (repliesExpanded) "Hide replies" else comment.replyCount.ifBlank { "${replies.size} replies" },
+                        color = Color(0xFF3EA6FF),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (!repliesExpanded) {
+                                    repliesExpanded = true
+                                    if (replies.isEmpty()) onLoadReplies()
+                                } else {
+                                    repliesExpanded = false
+                                }
+                            }
+                            .padding(vertical = 3.dp)
+                    )
+                    if (repliesExpanded) {
+                        if (isLoadingReplies) {
+                            CircularProgressIndicator(
+                                color = AccentRed,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier
+                                    .padding(vertical = 8.dp)
+                                    .size(18.dp)
+                            )
+                        } else {
+                            replies.forEach { reply ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp, start = 4.dp)
+                                ) {
+                                    if (reply.avatarUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = reply.avatarUrl,
+                                            contentDescription = null,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(PillBg)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = listOf(reply.author, reply.publishedTime)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" • "),
+                                            color = TextMuted,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = reply.text,
+                                            color = Color.White,
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 18.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1158,13 +1486,14 @@ private fun DetailsContent(
                     .ifBlank { "—" },
                 label = "Views"
             )
-            val dateText = details?.publishDateText.orEmpty()
+            val dateText = details?.publishDateText?.ifBlank { details.publishedText }.orEmpty()
             StatColumn(
                 value = dateText.substringBeforeLast(",").trim().ifBlank {
                     dateText.ifBlank { "—" }
                 },
-                label = dateText.substringAfterLast(",").trim()
-                    .ifBlank { "Date" }
+                label = if (dateText.contains(",")) {
+                    dateText.substringAfterLast(",").trim().ifBlank { "Date" }
+                } else "Date"
             )
         }
 

@@ -169,6 +169,89 @@ object LocalLibraryStore {
         return nowSaved
     }
 
+    fun mergeAccountHistory(remoteVideos: List<VideoItem>) {
+        if (remoteVideos.isEmpty()) return
+        _state.update { current ->
+            val existingById = current.history.associateBy { it.video.videoId }
+            val merged = ArrayList<WatchedVideoEntry>(remoteVideos.size + current.history.size)
+            val seen = HashSet<String>()
+            val cutoff = System.currentTimeMillis() - 120_000L
+            for (local in current.history) {
+                if (local.watchedAtMs >= cutoff && seen.add(local.video.videoId)) {
+                    merged.add(local)
+                }
+            }
+            for (v in remoteVideos) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) {
+                    val prev = existingById[v.videoId]
+                    merged.add(
+                        WatchedVideoEntry(
+                            video = v,
+                            positionMs = prev?.positionMs ?: 0L,
+                            durationMs = prev?.durationMs ?: 0L,
+                            watchedAtMs = prev?.watchedAtMs ?: System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+            for (local in current.history) {
+                if (seen.add(local.video.videoId)) {
+                    merged.add(local)
+                }
+            }
+            current.copy(history = merged.take(150))
+        }
+        persistAsync()
+    }
+
+    fun mergeAccountLiked(remoteVideos: List<VideoItem>) {
+        if (remoteVideos.isEmpty()) return
+        _state.update { current ->
+            val seen = HashSet<String>()
+            val merged = ArrayList<VideoItem>(remoteVideos.size + current.likedVideos.size)
+            for (v in remoteVideos) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v)
+            }
+            for (v in current.likedVideos) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v)
+            }
+            current.copy(likedVideos = merged.take(250))
+        }
+        persistAsync()
+    }
+
+    fun mergeAccountWatchLater(remoteVideos: List<VideoItem>) {
+        if (remoteVideos.isEmpty()) return
+        _state.update { current ->
+            val seen = HashSet<String>()
+            val merged = ArrayList<VideoItem>(remoteVideos.size + current.watchLater.size)
+            for (v in remoteVideos) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v)
+            }
+            for (v in current.watchLater) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v)
+            }
+            current.copy(watchLater = merged.take(250))
+        }
+        persistAsync()
+    }
+
+    fun mergeAccountSavedShorts(remoteShorts: List<VideoItem>) {
+        if (remoteShorts.isEmpty()) return
+        _state.update { current ->
+            val seen = HashSet<String>()
+            val merged = ArrayList<VideoItem>(remoteShorts.size + current.savedShorts.size)
+            for (v in remoteShorts) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v.copy(isShort = true))
+            }
+            for (v in current.savedShorts) {
+                if (v.videoId.isNotBlank() && seen.add(v.videoId)) merged.add(v)
+            }
+            current.copy(savedShorts = merged.take(250))
+        }
+        persistAsync()
+    }
+
     private fun persistAsync() {
         val file = storageFile ?: return
         val snapshot = _state.value

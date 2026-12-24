@@ -79,6 +79,8 @@ attr:unplayed_color:2130837585 reachable from int[] androidx.media3.ui.R$styleab
 attr:use_artwork:2130837586 reachable from int[] androidx.media3.ui.R$styleable.PlayerView
 attr:use_controller:2130837587 reachable from int[] androidx.media3.ui.R$styleable.PlayerView
 attr:vr_icon:2130837588 reachable from int[] androidx.media3.ui.R$styleable.PlayerView
+color:call_notification_answer_color:2130903042 reachable from from dex
+color:call_notification_decline_color:2130903043 reachable from from dex
 color:exo_black_opacity_60:2130903044 reachable from res/layout/exo_player_control_view.xml
 color:exo_black_opacity_70:2130903045 reachable from res/layout/exo_styled_settings_list.xml
 color:exo_bottom_bar_background:2130903046 reachable from res/layout/exo_player_control_view.xml
@@ -86,6 +88,8 @@ color:exo_edit_mode_background_color:2130903047 reachable from from dex
 color:exo_styled_error_message_background:2130903048 reachable from res/drawable/exo_rounded_rectangle.xml
 color:exo_white:2130903049 reachable from res/layout/exo_player_view.xml
 color:exo_white_opacity_70:2130903050 reachable from style:ExoStyledControls_TimeText_Separator:2131492898
+color:notification_icon_bg_color:2130903052 reachable from res/drawable/notification_icon_background.xml
+color:notification_material_background_media_default_color:2130903053 reachable from int androidx.media3.session.R$color.notification_material_background_media_default_color
 dimen:compat_notification_large_icon_max_height:2130968581 reachable from from dex
 dimen:compat_notification_large_icon_max_width:2130968582 reachable from from dex
 dimen:exo_error_message_height:2130968583 reachable from res/layout/exo_player_view.xml
@@ -98,10 +102,10 @@ dimen:exo_icon_padding:2130968589 reachable from style:ExoStyledControls_Button_
 dimen:exo_icon_padding_bottom:2130968590 reachable from style:ExoStyledControls_Button_Center_RewWithAmount:2131492893
 dimen:exo_icon_size:2130968591 reachable from style:ExoStyledControls_Button_Center:2131492888
 dimen:exo_icon_text_size:2130968592 reachable from style:ExoStyledControls_Button_Center_RewWithAmount:2131492893
-dimen:exo_setting_width:2130968595 reachable from res/layout/exo_styled_sub_settings_list_item.xml
-dimen:exo_settings_height:2130968596 reachable from res/layout/exo_styled_sub_settings_list_item.xml
-dimen:exo_settings_icon_size:2130968597 reachable from res/layout/exo_styled_sub_settings_list_item.xml
-dimen:exo_settings_main_text_size:2130968598 reachable from res/layout/exo_styled_sub_settings_list_item.xml
+dimen:exo_setting_width:2130968595 reachable from res/layout/exo_styled_settings_list_item.xml
+dimen:exo_settings_height:2130968596 reachable from res/layout/exo_styled_settings_list_item.xml
+dimen:exo_settings_icon_size:2130968597 reachable from res/layout/exo_styled_settings_list_item.xml
+dimen:exo_settings_main_text_size:2130968598 reachable from res/layout/exo_styled_settings_list_item.xml
 dimen:exo_settings_offset:2130968599 reachable from from dex
 dimen:exo_settings_sub_text_size:2130968600 reachable from res/layout/exo_styled_settings_list_item.xml
 dimen:exo_small_icon_height:2130968602 reachable from style:ExoStyledControls_Button_Bottom:2131492877
@@ -123,6 +127,19 @@ dimen:exo_styled_progress_touch_target_height:2130968617 reachable from style:Ex
 dimen:fastscroll_default_thickness:2130968618 reachable from from dex
 dimen:fastscroll_margin:2130968619 reachable from from dex
 dimen:fastscroll_minimum_range:2130968620 reachable from from dex
+dimen:notification_big_circle_margin:2130968626 reachable from from dex
+dimen:notification_content_margin_start:2130968627 reachable from res/layout/media3_notification_template_big_media_custom.xml
+dimen:notification_large_icon_height:2130968628 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+dimen:notification_large_icon_width:2130968629 reachable from from dex
+dimen:notification_main_column_padding_top:2130968630 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+dimen:notification_media_narrow_margin:2130968631 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+dimen:notification_right_icon_size:2130968632 reachable from from dex
+dimen:notification_right_side_padding_top:2130968633 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+dimen:notification_small_icon_background_padding:2130968634 reachable from from dex
+dimen:notification_small_icon_size_as_large:2130968635 reachable from from dex
+dimen:notification_subtext_size:2130968636 reachable from int androidx.core.R$dimen.notification_subtext_size
+dimen:notification_top_pad:2130968637 reachable from from dex
+dimen:notification_top_pad_large_text:2130968638 reachable from from dex
 drawable:abc_vector_test:2131034112 reachable from from dex
 drawable:exo_edit_mode_logo:2131034113 reachable from from dex
 drawable:exo_ic_audiotrack:2131034114 reachable from drawable:exo_styled_controls_audiotrack:2131034170
@@ -174,84 +191,88 @@ drawable:exo_styled_controls_speed:2131034190 reachable from from dex
 drawable:exo_styled_controls_subtitle_off:2131034191 reachable from style:ExoStyledControls_Button_Bottom_CC:2131492879
 drawable:exo_styled_controls_subtitle_on:2131034192 reachable from from dex
 drawable:exo_styled_controls_vr:2131034193 reachable from style:ExoStyledControls_Button_Bottom_VR:2131492887
+drawable:ic_call_answer:2131034194 reachable from from dex
+drawable:ic_call_answer_video:2131034196 reachable from from dex
+drawable:ic_call_decline:2131034198 reachable from from dex
 drawable:ic_launcher:2131034200 reachable from AndroidManifest.xml
 drawable:ic_launcher_background:2131034201 reachable from res/drawable-anydpi-v26/ic_launcher.xml
 drawable:ic_launcher_foreground:2131034202 reachable from res/drawable-anydpi-v26/ic_launcher.xml
-drawable:media3_icon_album:2131034203 reachable from from dex
-drawable:media3_icon_artist:2131034204 reachable from from dex
-drawable:media3_icon_block:2131034205 reachable from from dex
-drawable:media3_icon_bookmark_filled:2131034206 reachable from from dex
-drawable:media3_icon_bookmark_unfilled:2131034207 reachable from from dex
-drawable:media3_icon_check_circle_filled:2131034208 reachable from from dex
-drawable:media3_icon_check_circle_unfilled:2131034209 reachable from from dex
+drawable:media3_icon_album:2131034203 reachable from int androidx.media3.session.R$drawable.media3_icon_album
+drawable:media3_icon_artist:2131034204 reachable from int androidx.media3.session.R$drawable.media3_icon_artist
+drawable:media3_icon_block:2131034205 reachable from int androidx.media3.session.R$drawable.media3_icon_block
+drawable:media3_icon_bookmark_filled:2131034206 reachable from int androidx.media3.session.R$drawable.media3_icon_bookmark_filled
+drawable:media3_icon_bookmark_unfilled:2131034207 reachable from int androidx.media3.session.R$drawable.media3_icon_bookmark_unfilled
+drawable:media3_icon_check_circle_filled:2131034208 reachable from int androidx.media3.session.R$drawable.media3_icon_check_circle_filled
+drawable:media3_icon_check_circle_unfilled:2131034209 reachable from int androidx.media3.session.R$drawable.media3_icon_check_circle_unfilled
 drawable:media3_icon_circular_play:2131034210 reachable from drawable:media3_notification_small_icon:2131034277
-drawable:media3_icon_closed_captions:2131034211 reachable from from dex
-drawable:media3_icon_closed_captions_off:2131034212 reachable from from dex
-drawable:media3_icon_fast_forward:2131034213 reachable from from dex
-drawable:media3_icon_feed:2131034214 reachable from from dex
-drawable:media3_icon_flag_filled:2131034215 reachable from from dex
-drawable:media3_icon_flag_unfilled:2131034216 reachable from from dex
-drawable:media3_icon_heart_filled:2131034217 reachable from from dex
-drawable:media3_icon_heart_unfilled:2131034218 reachable from from dex
-drawable:media3_icon_minus:2131034219 reachable from from dex
-drawable:media3_icon_minus_circle_filled:2131034220 reachable from from dex
-drawable:media3_icon_minus_circle_unfilled:2131034221 reachable from from dex
-drawable:media3_icon_next:2131034222 reachable from from dex
-drawable:media3_icon_pause:2131034223 reachable from from dex
-drawable:media3_icon_play:2131034224 reachable from from dex
-drawable:media3_icon_playback_speed:2131034225 reachable from from dex
-drawable:media3_icon_playback_speed_0_5:2131034226 reachable from from dex
-drawable:media3_icon_playback_speed_0_8:2131034227 reachable from from dex
-drawable:media3_icon_playback_speed_1_0:2131034228 reachable from from dex
-drawable:media3_icon_playback_speed_1_2:2131034229 reachable from from dex
-drawable:media3_icon_playback_speed_1_5:2131034230 reachable from from dex
-drawable:media3_icon_playback_speed_1_8:2131034231 reachable from from dex
-drawable:media3_icon_playback_speed_2_0:2131034232 reachable from from dex
-drawable:media3_icon_playlist_add:2131034233 reachable from from dex
-drawable:media3_icon_playlist_remove:2131034234 reachable from from dex
-drawable:media3_icon_plus:2131034235 reachable from from dex
-drawable:media3_icon_plus_circle_filled:2131034236 reachable from from dex
-drawable:media3_icon_plus_circle_unfilled:2131034237 reachable from from dex
-drawable:media3_icon_previous:2131034238 reachable from from dex
-drawable:media3_icon_quality:2131034239 reachable from from dex
-drawable:media3_icon_queue_add:2131034240 reachable from from dex
-drawable:media3_icon_queue_next:2131034241 reachable from from dex
-drawable:media3_icon_queue_remove:2131034242 reachable from from dex
-drawable:media3_icon_radio:2131034243 reachable from from dex
-drawable:media3_icon_repeat_all:2131034244 reachable from from dex
-drawable:media3_icon_repeat_off:2131034245 reachable from from dex
-drawable:media3_icon_repeat_one:2131034246 reachable from from dex
-drawable:media3_icon_rewind:2131034247 reachable from from dex
-drawable:media3_icon_settings:2131034248 reachable from from dex
-drawable:media3_icon_share:2131034249 reachable from from dex
-drawable:media3_icon_shuffle_off:2131034250 reachable from from dex
-drawable:media3_icon_shuffle_on:2131034251 reachable from from dex
-drawable:media3_icon_shuffle_star:2131034252 reachable from from dex
-drawable:media3_icon_signal:2131034253 reachable from from dex
-drawable:media3_icon_skip_back:2131034254 reachable from from dex
-drawable:media3_icon_skip_back_10:2131034255 reachable from from dex
-drawable:media3_icon_skip_back_15:2131034256 reachable from from dex
-drawable:media3_icon_skip_back_30:2131034257 reachable from from dex
-drawable:media3_icon_skip_back_5:2131034258 reachable from from dex
-drawable:media3_icon_skip_forward:2131034259 reachable from from dex
-drawable:media3_icon_skip_forward_10:2131034260 reachable from from dex
-drawable:media3_icon_skip_forward_15:2131034261 reachable from from dex
-drawable:media3_icon_skip_forward_30:2131034262 reachable from from dex
-drawable:media3_icon_skip_forward_5:2131034263 reachable from from dex
-drawable:media3_icon_star_filled:2131034264 reachable from from dex
-drawable:media3_icon_star_unfilled:2131034265 reachable from from dex
-drawable:media3_icon_stop:2131034266 reachable from from dex
-drawable:media3_icon_subtitles:2131034267 reachable from from dex
-drawable:media3_icon_subtitles_off:2131034268 reachable from from dex
-drawable:media3_icon_sync:2131034269 reachable from from dex
-drawable:media3_icon_thumb_down_filled:2131034270 reachable from from dex
-drawable:media3_icon_thumb_down_unfilled:2131034271 reachable from from dex
-drawable:media3_icon_thumb_up_filled:2131034272 reachable from from dex
-drawable:media3_icon_thumb_up_unfilled:2131034273 reachable from from dex
-drawable:media3_icon_volume_down:2131034274 reachable from from dex
-drawable:media3_icon_volume_off:2131034275 reachable from from dex
-drawable:media3_icon_volume_up:2131034276 reachable from from dex
-drawable:media3_notification_small_icon:2131034277 reachable from from dex
+drawable:media3_icon_closed_captions:2131034211 reachable from int androidx.media3.session.R$drawable.media3_icon_closed_captions
+drawable:media3_icon_closed_captions_off:2131034212 reachable from int androidx.media3.session.R$drawable.media3_icon_closed_captions_off
+drawable:media3_icon_fast_forward:2131034213 reachable from int androidx.media3.session.R$drawable.media3_icon_fast_forward
+drawable:media3_icon_feed:2131034214 reachable from int androidx.media3.session.R$drawable.media3_icon_feed
+drawable:media3_icon_flag_filled:2131034215 reachable from int androidx.media3.session.R$drawable.media3_icon_flag_filled
+drawable:media3_icon_flag_unfilled:2131034216 reachable from int androidx.media3.session.R$drawable.media3_icon_flag_unfilled
+drawable:media3_icon_heart_filled:2131034217 reachable from int androidx.media3.session.R$drawable.media3_icon_heart_filled
+drawable:media3_icon_heart_unfilled:2131034218 reachable from int androidx.media3.session.R$drawable.media3_icon_heart_unfilled
+drawable:media3_icon_minus:2131034219 reachable from int androidx.media3.session.R$drawable.media3_icon_minus
+drawable:media3_icon_minus_circle_filled:2131034220 reachable from int androidx.media3.session.R$drawable.media3_icon_minus_circle_filled
+drawable:media3_icon_minus_circle_unfilled:2131034221 reachable from int androidx.media3.session.R$drawable.media3_icon_minus_circle_unfilled
+drawable:media3_icon_next:2131034222 reachable from int androidx.media3.session.R$drawable.media3_icon_next
+drawable:media3_icon_pause:2131034223 reachable from int androidx.media3.session.R$drawable.media3_icon_pause
+drawable:media3_icon_play:2131034224 reachable from int androidx.media3.session.R$drawable.media3_icon_play
+drawable:media3_icon_playback_speed:2131034225 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed
+drawable:media3_icon_playback_speed_0_5:2131034226 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_0_5
+drawable:media3_icon_playback_speed_0_8:2131034227 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_0_8
+drawable:media3_icon_playback_speed_1_0:2131034228 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_1_0
+drawable:media3_icon_playback_speed_1_2:2131034229 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_1_2
+drawable:media3_icon_playback_speed_1_5:2131034230 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_1_5
+drawable:media3_icon_playback_speed_1_8:2131034231 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_1_8
+drawable:media3_icon_playback_speed_2_0:2131034232 reachable from int androidx.media3.session.R$drawable.media3_icon_playback_speed_2_0
+drawable:media3_icon_playlist_add:2131034233 reachable from int androidx.media3.session.R$drawable.media3_icon_playlist_add
+drawable:media3_icon_playlist_remove:2131034234 reachable from int androidx.media3.session.R$drawable.media3_icon_playlist_remove
+drawable:media3_icon_plus:2131034235 reachable from int androidx.media3.session.R$drawable.media3_icon_plus
+drawable:media3_icon_plus_circle_filled:2131034236 reachable from int androidx.media3.session.R$drawable.media3_icon_plus_circle_filled
+drawable:media3_icon_plus_circle_unfilled:2131034237 reachable from int androidx.media3.session.R$drawable.media3_icon_plus_circle_unfilled
+drawable:media3_icon_previous:2131034238 reachable from int androidx.media3.session.R$drawable.media3_icon_previous
+drawable:media3_icon_quality:2131034239 reachable from int androidx.media3.session.R$drawable.media3_icon_quality
+drawable:media3_icon_queue_add:2131034240 reachable from int androidx.media3.session.R$drawable.media3_icon_queue_add
+drawable:media3_icon_queue_next:2131034241 reachable from int androidx.media3.session.R$drawable.media3_icon_queue_next
+drawable:media3_icon_queue_remove:2131034242 reachable from int androidx.media3.session.R$drawable.media3_icon_queue_remove
+drawable:media3_icon_radio:2131034243 reachable from int androidx.media3.session.R$drawable.media3_icon_radio
+drawable:media3_icon_repeat_all:2131034244 reachable from int androidx.media3.session.R$drawable.media3_icon_repeat_all
+drawable:media3_icon_repeat_off:2131034245 reachable from int androidx.media3.session.R$drawable.media3_icon_repeat_off
+drawable:media3_icon_repeat_one:2131034246 reachable from int androidx.media3.session.R$drawable.media3_icon_repeat_one
+drawable:media3_icon_rewind:2131034247 reachable from int androidx.media3.session.R$drawable.media3_icon_rewind
+drawable:media3_icon_settings:2131034248 reachable from int androidx.media3.session.R$drawable.media3_icon_settings
+drawable:media3_icon_share:2131034249 reachable from int androidx.media3.session.R$drawable.media3_icon_share
+drawable:media3_icon_shuffle_off:2131034250 reachable from int androidx.media3.session.R$drawable.media3_icon_shuffle_off
+drawable:media3_icon_shuffle_on:2131034251 reachable from int androidx.media3.session.R$drawable.media3_icon_shuffle_on
+drawable:media3_icon_shuffle_star:2131034252 reachable from int androidx.media3.session.R$drawable.media3_icon_shuffle_star
+drawable:media3_icon_signal:2131034253 reachable from int androidx.media3.session.R$drawable.media3_icon_signal
+drawable:media3_icon_skip_back:2131034254 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_back
+drawable:media3_icon_skip_back_10:2131034255 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_back_10
+drawable:media3_icon_skip_back_15:2131034256 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_back_15
+drawable:media3_icon_skip_back_30:2131034257 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_back_30
+drawable:media3_icon_skip_back_5:2131034258 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_back_5
+drawable:media3_icon_skip_forward:2131034259 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_forward
+drawable:media3_icon_skip_forward_10:2131034260 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_forward_10
+drawable:media3_icon_skip_forward_15:2131034261 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_forward_15
+drawable:media3_icon_skip_forward_30:2131034262 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_forward_30
+drawable:media3_icon_skip_forward_5:2131034263 reachable from int androidx.media3.session.R$drawable.media3_icon_skip_forward_5
+drawable:media3_icon_star_filled:2131034264 reachable from int androidx.media3.session.R$drawable.media3_icon_star_filled
+drawable:media3_icon_star_unfilled:2131034265 reachable from int androidx.media3.session.R$drawable.media3_icon_star_unfilled
+drawable:media3_icon_stop:2131034266 reachable from int androidx.media3.session.R$drawable.media3_icon_stop
+drawable:media3_icon_subtitles:2131034267 reachable from int androidx.media3.session.R$drawable.media3_icon_subtitles
+drawable:media3_icon_subtitles_off:2131034268 reachable from int androidx.media3.session.R$drawable.media3_icon_subtitles_off
+drawable:media3_icon_sync:2131034269 reachable from int androidx.media3.session.R$drawable.media3_icon_sync
+drawable:media3_icon_thumb_down_filled:2131034270 reachable from int androidx.media3.session.R$drawable.media3_icon_thumb_down_filled
+drawable:media3_icon_thumb_down_unfilled:2131034271 reachable from int androidx.media3.session.R$drawable.media3_icon_thumb_down_unfilled
+drawable:media3_icon_thumb_up_filled:2131034272 reachable from int androidx.media3.session.R$drawable.media3_icon_thumb_up_filled
+drawable:media3_icon_thumb_up_unfilled:2131034273 reachable from int androidx.media3.session.R$drawable.media3_icon_thumb_up_unfilled
+drawable:media3_icon_volume_down:2131034274 reachable from int androidx.media3.session.R$drawable.media3_icon_volume_down
+drawable:media3_icon_volume_off:2131034275 reachable from int androidx.media3.session.R$drawable.media3_icon_volume_off
+drawable:media3_icon_volume_up:2131034276 reachable from int androidx.media3.session.R$drawable.media3_icon_volume_up
+drawable:media3_notification_small_icon:2131034277 reachable from int androidx.media3.session.R$drawable.media3_notification_small_icon
+drawable:notification_icon_background:2131034286 reachable from from dex
 font:roboto_medium_numbers:2131099648 reachable from from dex
 id:accessibility_action_clickable_span:2131165184 reachable from from dex
 id:accessibility_custom_action_0:2131165185 reachable from from dex
@@ -286,10 +307,14 @@ id:accessibility_custom_action_6:2131165213 reachable from from dex
 id:accessibility_custom_action_7:2131165214 reachable from from dex
 id:accessibility_custom_action_8:2131165215 reachable from from dex
 id:accessibility_custom_action_9:2131165216 reachable from from dex
+id:action0:2131165217 reachable from res/layout/media3_notification_media_action.xml
+id:action_divider:2131165219 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
 id:androidx_compose_ui_view_composition_context:2131165225 reachable from from dex
+id:chronometer:2131165231 reachable from from dex
 id:coil_request_manager:2131165232 reachable from int coil.base.R$id.coil_request_manager
 id:compose_view_saveable_id_tag:2131165233 reachable from from dex
 id:consume_window_insets_tag:2131165234 reachable from from dex
+id:end_padder:2131165237 reachable from res/layout/media3_notification_template_media.xml
 id:exo_ad_overlay:2131165238 reachable from res/layout/exo_player_view.xml
 id:exo_artwork:2131165239 reachable from res/layout/exo_player_view.xml
 id:exo_audio_track:2131165240 reachable from from dex
@@ -339,10 +364,22 @@ id:exo_time:2131165285 reachable from res/layout/exo_player_control_view.xml
 id:exo_vr:2131165287 reachable from res/layout/exo_player_control_view.xml
 id:hide_graphics_layer_in_inspector_tag:2131165293 reachable from from dex
 id:hide_in_inspector_tag:2131165295 reachable from from dex
+id:icon:2131165296 reachable from from dex
+id:icon_group:2131165297 reachable from res/layout-v21/notification_template_icon_group.xml
+id:info:2131165298 reachable from from dex
 id:inspection_slot_table_set:2131165299 reachable from from dex
 id:is_pooling_container_tag:2131165300 reachable from from dex
+id:line1:2131165303 reachable from int androidx.core.R$id.line1
+id:line3:2131165304 reachable from from dex
+id:media_actions:2131165305 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+id:media_controller_compat_view_tag:2131165306 reachable from int androidx.media3.session.R$id.media_controller_compat_view_tag
+id:notification_main_column:2131165311 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+id:notification_main_column_container:2131165312 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
 id:pooling_container_listener_holder_tag:2131165315 reachable from from dex
 id:report_drawn:2131165316 reachable from from dex
+id:right_icon:2131165317 reachable from from dex
+id:right_side:2131165318 reachable from from dex
+id:status_bar_latest_event_content:2131165320 reachable from int androidx.media3.session.R$id.status_bar_latest_event_content
 id:tag_accessibility_actions:2131165322 reachable from from dex
 id:tag_accessibility_clickable_spans:2131165323 reachable from from dex
 id:tag_accessibility_heading:2131165324 reachable from from dex
@@ -353,6 +390,10 @@ id:tag_state_description:2131165330 reachable from from dex
 id:tag_unhandled_key_event_manager:2131165332 reachable from from dex
 id:tag_unhandled_key_listeners:2131165333 reachable from from dex
 id:tag_window_insets_animation_callback:2131165334 reachable from from dex
+id:text:2131165335 reachable from from dex
+id:text2:2131165336 reachable from int androidx.core.R$id.text2
+id:time:2131165338 reachable from from dex
+id:title:2131165339 reachable from from dex
 id:view_tree_disjoint_parent:2131165341 reachable from from dex
 id:view_tree_lifecycle_owner:2131165342 reachable from from dex
 id:view_tree_on_back_pressed_dispatcher_owner:2131165343 reachable from from dex
@@ -362,6 +403,7 @@ id:wrapped_composition_tag:2131165347 reachable from from dex
 integer:exo_media_button_opacity_percentage_disabled:2131230721 reachable from from dex
 integer:exo_media_button_opacity_percentage_enabled:2131230722 reachable from from dex
 integer:m3c_window_layout_in_display_cutout_mode:2131230723 reachable from style:EdgeToEdgeFloatingDialogTheme:2131492865
+integer:status_bar_notification_info_maxnum:2131230724 reachable from int androidx.core.R$integer.status_bar_notification_info_maxnum
 layout:exo_player_control_ffwd_button:2131296259 reachable from res/layout/exo_player_control_view.xml
 layout:exo_player_control_rewind_button:2131296260 reachable from res/layout/exo_player_control_view.xml
 layout:exo_player_control_view:2131296261 reachable from from dex
@@ -369,11 +411,27 @@ layout:exo_player_view:2131296262 reachable from from dex
 layout:exo_styled_settings_list:2131296263 reachable from from dex
 layout:exo_styled_settings_list_item:2131296264 reachable from from dex
 layout:exo_styled_sub_settings_list_item:2131296265 reachable from from dex
+layout:media3_notification_media_action:2131296269 reachable from int androidx.media3.session.R$layout.media3_notification_media_action
+layout:media3_notification_template_big_media:2131296270 reachable from int androidx.media3.session.R$layout.media3_notification_template_big_media
+layout:media3_notification_template_big_media_custom:2131296271 reachable from int androidx.media3.session.R$layout.media3_notification_template_big_media_custom
+layout:media3_notification_template_big_media_narrow:2131296272 reachable from int androidx.media3.session.R$layout.media3_notification_template_big_media_narrow
+layout:media3_notification_template_big_media_narrow_custom:2131296273 reachable from int androidx.media3.session.R$layout.media3_notification_template_big_media_narrow_custom
+layout:media3_notification_template_media:2131296275 reachable from int androidx.media3.session.R$layout.media3_notification_template_media
+layout:media3_notification_template_media_custom:2131296276 reachable from int androidx.media3.session.R$layout.media3_notification_template_media_custom
+layout:notification_template_icon_group:2131296286 reachable from res/layout/media3_notification_template_big_media_custom.xml
+layout:notification_template_lines_media:2131296287 reachable from res/layout/media3_notification_template_media.xml
 plurals:exo_controls_fastforward_by_amount_description:2131361792 reachable from from dex
 plurals:exo_controls_rewind_by_amount_description:2131361793 reachable from from dex
 string:androidx_startup:2131427328 reachable from from dex
+string:call_notification_answer_action:2131427329 reachable from from dex
+string:call_notification_answer_video_action:2131427330 reachable from from dex
+string:call_notification_decline_action:2131427331 reachable from from dex
+string:call_notification_hang_up_action:2131427332 reachable from from dex
+string:call_notification_incoming_text:2131427333 reachable from from dex
+string:call_notification_ongoing_text:2131427334 reachable from from dex
+string:call_notification_screening_text:2131427335 reachable from from dex
 string:close_sheet:2131427337 reachable from from dex
-string:default_notification_channel_name:2131427339 reachable from from dex
+string:default_notification_channel_name:2131427339 reachable from int androidx.media3.session.R$string.default_notification_channel_name
 string:default_popup_window_title:2131427340 reachable from from dex
 string:error_message_authentication_expired:2131427342 reachable from int androidx.media3.session.R$string.error_message_authentication_expired
 string:error_message_bad_value:2131427343 reachable from int androidx.media3.session.R$string.error_message_bad_value
@@ -438,15 +496,16 @@ string:m3c_bottom_sheet_drag_handle_description:2131427415 reachable from from d
 string:m3c_bottom_sheet_expand_description:2131427416 reachable from from dex
 string:m3c_bottom_sheet_pane_title:2131427417 reachable from from dex
 string:m3c_dialog:2131427449 reachable from from dex
-string:media3_controls_pause_description:2131427470 reachable from from dex
-string:media3_controls_play_description:2131427471 reachable from from dex
-string:media3_controls_seek_to_next_description:2131427474 reachable from from dex
-string:media3_controls_seek_to_previous_description:2131427475 reachable from from dex
+string:media3_controls_pause_description:2131427470 reachable from int androidx.media3.session.R$string.media3_controls_pause_description
+string:media3_controls_play_description:2131427471 reachable from int androidx.media3.session.R$string.media3_controls_play_description
+string:media3_controls_seek_to_next_description:2131427474 reachable from int androidx.media3.session.R$string.media3_controls_seek_to_next_description
+string:media3_controls_seek_to_previous_description:2131427475 reachable from int androidx.media3.session.R$string.media3_controls_seek_to_previous_description
 string:not_selected:2131427477 reachable from from dex
 string:selected:2131427480 reachable from from dex
 string:state_empty:2131427481 reachable from from dex
 string:state_off:2131427482 reachable from from dex
 string:state_on:2131427483 reachable from from dex
+string:status_bar_notification_info_overflow:2131427484 reachable from int androidx.core.R$string.status_bar_notification_info_overflow
 string:switch_role:2131427485 reachable from from dex
 string:tab:2131427486 reachable from from dex
 string:template_percent:2131427487 reachable from from dex
@@ -477,6 +536,15 @@ style:ExoStyledControls_TimeText_Position:2131492897 reachable from res/layout/e
 style:ExoStyledControls_TimeText_Separator:2131492898 reachable from res/layout/exo_player_control_view.xml
 style:FloatingDialogTheme:2131492899 reachable from style:FloatingDialogWindowTheme:2131492900
 style:FloatingDialogWindowTheme:2131492900 reachable from int androidx.compose.ui.R$style.FloatingDialogWindowTheme
+style:TextAppearance_Compat_Notification:2131492901 reachable from style:TextAppearance_Compat_Notification_Media:2131492906
+style:TextAppearance_Compat_Notification_Info:2131492902 reachable from style:TextAppearance_Compat_Notification_Info_Media:2131492903
+style:TextAppearance_Compat_Notification_Info_Media:2131492903 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+style:TextAppearance_Compat_Notification_Line2_Media:2131492905 reachable from res/layout/notification_template_lines_media.xml
+style:TextAppearance_Compat_Notification_Media:2131492906 reachable from res/layout/notification_template_lines_media.xml
+style:TextAppearance_Compat_Notification_Time:2131492907 reachable from style:TextAppearance_Compat_Notification_Time_Media:2131492908
+style:TextAppearance_Compat_Notification_Time_Media:2131492908 reachable from res/layout/media3_notification_template_big_media_narrow_custom.xml
+style:TextAppearance_Compat_Notification_Title:2131492909 reachable from style:TextAppearance_Compat_Notification_Title_Media:2131492910
+style:TextAppearance_Compat_Notification_Title_Media:2131492910 reachable from res/layout/notification_template_lines_media.xml
 attr:ad_marker_color:2130837504 is not reachable.
 attr:ad_marker_width:2130837505 is not reachable.
 attr:alpha:2130837506 is not reachable.
@@ -539,11 +607,7 @@ attr:use_controller:2130837587 is not reachable.
 attr:vr_icon:2130837588 is not reachable.
 color:androidx_core_ripple_material_light:2130903040 is not reachable.
 color:androidx_core_secondary_text_default_material_light:2130903041 is not reachable.
-color:call_notification_answer_color:2130903042 is not reachable.
-color:call_notification_decline_color:2130903043 is not reachable.
 color:notification_action_color_filter:2130903051 is not reachable.
-color:notification_icon_bg_color:2130903052 is not reachable.
-color:notification_material_background_media_default_color:2130903053 is not reachable.
 color:primary_text_default_material_dark:2130903054 is not reachable.
 color:secondary_text_default_material_dark:2130903055 is not reachable.
 color:vector_tint_color:2130903056 is not reachable.
@@ -564,19 +628,7 @@ dimen:item_touch_helper_swipe_escape_max_velocity:2130968622 is not reachable.
 dimen:item_touch_helper_swipe_escape_velocity:2130968623 is not reachable.
 dimen:notification_action_icon_size:2130968624 is not reachable.
 dimen:notification_action_text_size:2130968625 is not reachable.
-dimen:notification_big_circle_margin:2130968626 is not reachable.
-dimen:notification_content_margin_start:2130968627 is not reachable.
-dimen:notification_large_icon_height:2130968628 is not reachable.
-dimen:notification_large_icon_width:2130968629 is not reachable.
-dimen:notification_main_column_padding_top:2130968630 is not reachable.
-dimen:notification_media_narrow_margin:2130968631 is not reachable.
-dimen:notification_right_icon_size:2130968632 is not reachable.
-dimen:notification_right_side_padding_top:2130968633 is not reachable.
-dimen:notification_small_icon_background_padding:2130968634 is not reachable.
-dimen:notification_small_icon_size_as_large:2130968635 is not reachable.
 dimen:notification_subtext_size:2130968636 is not reachable.
-dimen:notification_top_pad:2130968637 is not reachable.
-dimen:notification_top_pad_large_text:2130968638 is not reachable.
 drawable:exo_ic_default_album_image:2131034118 is not reachable.
 drawable:exo_icon_circular_play:2131034131 is not reachable.
 drawable:exo_icon_fullscreen_enter:2131034133 is not reachable.
@@ -608,11 +660,8 @@ drawable:exo_notification_previous:2131034165 is not reachable.
 drawable:exo_notification_rewind:2131034166 is not reachable.
 drawable:exo_notification_small_icon:2131034167 is not reachable.
 drawable:exo_notification_stop:2131034168 is not reachable.
-drawable:ic_call_answer:2131034194 is not reachable.
 drawable:ic_call_answer_low:2131034195 is not reachable.
-drawable:ic_call_answer_video:2131034196 is not reachable.
 drawable:ic_call_answer_video_low:2131034197 is not reachable.
-drawable:ic_call_decline:2131034198 is not reachable.
 drawable:ic_call_decline_low:2131034199 is not reachable.
 drawable:media_session_service_notification_ic_music_note:2131034278 is not reachable.
 drawable:notification_action_background:2131034279 is not reachable.
@@ -622,7 +671,6 @@ drawable:notification_bg_low_normal:2131034282 is not reachable.
 drawable:notification_bg_low_pressed:2131034283 is not reachable.
 drawable:notification_bg_normal:2131034284 is not reachable.
 drawable:notification_bg_normal_pressed:2131034285 is not reachable.
-drawable:notification_icon_background:2131034286 is not reachable.
 drawable:notification_oversize_large_icon_bg:2131034287 is not reachable.
 drawable:notification_template_icon_bg:2131034288 is not reachable.
 drawable:notification_template_icon_low_bg:2131034289 is not reachable.
@@ -636,13 +684,7 @@ layout:exo_list_divider:2131296258 is not reachable.
 layout:exo_track_selection_dialog:2131296266 is not reachable.
 layout:ime_base_split_test_activity:2131296267 is not reachable.
 layout:ime_secondary_split_test_activity:2131296268 is not reachable.
-layout:media3_notification_media_action:2131296269 is not reachable.
-layout:media3_notification_template_big_media:2131296270 is not reachable.
-layout:media3_notification_template_big_media_custom:2131296271 is not reachable.
-layout:media3_notification_template_big_media_narrow:2131296272 is not reachable.
-layout:media3_notification_template_big_media_narrow_custom:2131296273 is not reachable.
 layout:media3_notification_template_lines_media:2131296274 is not reachable.
-layout:media3_notification_template_media:2131296275 is not reachable.
 layout:media3_notification_template_media_custom:2131296276 is not reachable.
 layout:notification_action:2131296277 is not reachable.
 layout:notification_action_tombstone:2131296278 is not reachable.
@@ -653,39 +695,13 @@ layout:notification_template_big_media_custom:2131296282 is not reachable.
 layout:notification_template_big_media_narrow:2131296283 is not reachable.
 layout:notification_template_big_media_narrow_custom:2131296284 is not reachable.
 layout:notification_template_custom_big:2131296285 is not reachable.
-layout:notification_template_icon_group:2131296286 is not reachable.
-layout:notification_template_lines_media:2131296287 is not reachable.
 layout:notification_template_media:2131296288 is not reachable.
 layout:notification_template_media_custom:2131296289 is not reachable.
 layout:notification_template_part_chronometer:2131296290 is not reachable.
 layout:notification_template_part_time:2131296291 is not reachable.
-string:call_notification_answer_action:2131427329 is not reachable.
-string:call_notification_answer_video_action:2131427330 is not reachable.
-string:call_notification_decline_action:2131427331 is not reachable.
-string:call_notification_hang_up_action:2131427332 is not reachable.
-string:call_notification_incoming_text:2131427333 is not reachable.
-string:call_notification_ongoing_text:2131427334 is not reachable.
-string:call_notification_screening_text:2131427335 is not reachable.
 string:close_drawer:2131427336 is not reachable.
 string:default_error_message:2131427338 is not reachable.
 string:dropdown_menu:2131427341 is not reachable.
-string:error_message_authentication_expired:2131427342 is not reachable.
-string:error_message_bad_value:2131427343 is not reachable.
-string:error_message_concurrent_stream_limit:2131427344 is not reachable.
-string:error_message_content_already_playing:2131427345 is not reachable.
-string:error_message_disconnected:2131427346 is not reachable.
-string:error_message_end_of_playlist:2131427347 is not reachable.
-string:error_message_fallback:2131427348 is not reachable.
-string:error_message_info_cancelled:2131427349 is not reachable.
-string:error_message_invalid_state:2131427350 is not reachable.
-string:error_message_io:2131427351 is not reachable.
-string:error_message_not_available_in_region:2131427352 is not reachable.
-string:error_message_not_supported:2131427353 is not reachable.
-string:error_message_parental_control_restricted:2131427354 is not reachable.
-string:error_message_permission_denied:2131427355 is not reachable.
-string:error_message_premium_account_required:2131427356 is not reachable.
-string:error_message_setup_required:2131427357 is not reachable.
-string:error_message_skip_limit_reached:2131427358 is not reachable.
 string:exo_controls_custom_playback_speed:2131427361 is not reachable.
 string:exo_controls_fastforward_description:2131427362 is not reachable.
 string:exo_controls_rewind_description:2131427376 is not reachable.
@@ -772,16 +788,7 @@ style:ExoStyledControls_Button_Bottom_PlaybackSpeed:2131492883 is not reachable.
 style:ExoStyledControls_TimeBar:2131492894 is not reachable.
 style:FloatingDialogTheme:2131492899 is not reachable.
 style:FloatingDialogWindowTheme:2131492900 is not reachable.
-style:TextAppearance_Compat_Notification:2131492901 is not reachable.
-style:TextAppearance_Compat_Notification_Info:2131492902 is not reachable.
-style:TextAppearance_Compat_Notification_Info_Media:2131492903 is not reachable.
 style:TextAppearance_Compat_Notification_Line2:2131492904 is not reachable.
-style:TextAppearance_Compat_Notification_Line2_Media:2131492905 is not reachable.
-style:TextAppearance_Compat_Notification_Media:2131492906 is not reachable.
-style:TextAppearance_Compat_Notification_Time:2131492907 is not reachable.
-style:TextAppearance_Compat_Notification_Time_Media:2131492908 is not reachable.
-style:TextAppearance_Compat_Notification_Title:2131492909 is not reachable.
-style:TextAppearance_Compat_Notification_Title_Media:2131492910 is not reachable.
 style:Widget_Compat_NotificationActionContainer:2131492911 is not reachable.
 style:Widget_Compat_NotificationActionText:2131492912 is not reachable.
 styleable:AnimatedStateListDrawableCompat:2131558400 is not reachable.

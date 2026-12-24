@@ -1,15 +1,13 @@
 package com.mytube.app.player
 
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.CountDownTimer
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Immutable
-import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -32,6 +30,9 @@ import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.mytube.app.data.NetworkClient
 import com.mytube.app.data.cache.LocalLibraryStore
@@ -45,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,8 +55,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.async
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
+
+@Immutable
+data class PlaybackProgress(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val bufferedPositionMs: Long = 0L
+)
 
 @Immutable
 data class PlaybackSnapshot(
@@ -94,9 +103,13 @@ object PlaybackController {
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
 
+    private val _progress = MutableStateFlow(PlaybackProgress())
+    val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
+
     val activeStreams = ConcurrentHashMap<String, ResolvedVideoStream>()
     val streamPool = ActiveStreamPool(maxEntries = 6)
     private val retryCounts = ConcurrentHashMap<String, Int>()
+    private val sessionListeners = CopyOnWriteArraySet<Player.Listener>()
 
     @Volatile
     private var initialized = false
@@ -109,6 +122,9 @@ object PlaybackController {
 
     @Volatile
     private var appInBackground: Boolean = false
+
+    @Volatile
+    private var mediaControllerFuture: ListenableFuture<MediaController>? = null
 
     lateinit var player: ExoPlayer
         private set
@@ -220,10 +236,33 @@ object PlaybackController {
                 skipPrevious()
             }
 
+            override fun addListener(listener: Player.Listener) {
+                sessionListeners.add(listener)
+                super.addListener(listener)
+            }
+
+            override fun removeListener(listener: Player.Listener) {
+                sessionListeners.remove(listener)
+                super.removeListener(listener)
+            }
+
             override fun getMediaMetadata(): MediaMetadata {
                 return buildCurrentMediaMetadata() ?: super.getMediaMetadata()
             }
+
+            override fun getCurrentMediaItem(): MediaItem? {
+                val base = super.getCurrentMediaItem() ?: return null
+                val meta = buildCurrentMediaMetadata() ?: return base
+                return base.buildUpon().setMediaMetadata(meta).build()
+            }
         }
+
+    private fun notifyMediaMetadataChanged() {
+        val meta = buildCurrentMediaMetadata() ?: return
+        sessionListeners.forEach { listener ->
+            runCatching { listener.onMediaMetadataChanged(meta) }
+        }
+    }
 
     private fun buildCurrentMediaMetadata(): MediaMetadata? {
         val video = _snapshot.value.activeVideo ?: return null
@@ -233,6 +272,7 @@ object PlaybackController {
             .setArtist(video.displayAuthor.ifBlank { "YouTube" })
             .setDisplayTitle(video.title.ifBlank { "MyTube Video" })
             .setSubtitle(video.displayAuthor.ifBlank { "YouTube" })
+            .setAlbumTitle(video.displayAuthor.ifBlank { "YouTube" })
             .apply {
                 if (thumbUri != null) setArtworkUri(thumbUri)
             }
@@ -242,7 +282,7 @@ object PlaybackController {
     private fun attachPlayerListeners() {
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                syncPlayerState()
+                syncPlayerState(updateSnapshotPosition = true)
                 when (playbackState) {
                     Player.STATE_READY -> {
                         val vid = _snapshot.value.activeVideo?.videoId.orEmpty()
@@ -250,7 +290,10 @@ object PlaybackController {
                         currentResolved?.let { stream ->
                             MyTubeStreamEngine.streamResolver.reportPlaybackSuccess(stream.profileId)
                         }
-                        if (player.playWhenReady) armStallWatchdog()
+                        if (player.playWhenReady) {
+                            ensurePlaybackServiceRunning()
+                            armStallWatchdog()
+                        }
                     }
                     Player.STATE_BUFFERING -> {
                         if (player.playWhenReady) armStallWatchdog()
@@ -268,9 +311,10 @@ object PlaybackController {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                syncPlayerState()
+                syncPlayerState(updateSnapshotPosition = true)
                 if (isPlaying) {
                     ensurePlaybackServiceRunning()
+                    notifyMediaMetadataChanged()
                     armStallWatchdog()
                 } else if (!player.playWhenReady) {
                     stallWatchdogJob?.cancel()
@@ -299,15 +343,33 @@ object PlaybackController {
         positionPollJob?.cancel()
         positionPollJob = mainScope.launch {
             while (isActive) {
-                delay(400)
-                if (_snapshot.value.activeVideo != null) {
-                    syncPlayerState()
+                delay(500)
+                if (_snapshot.value.activeVideo != null && (player.isPlaying || player.playbackState == Player.STATE_BUFFERING)) {
+                    syncProgressOnly()
                 }
             }
         }
     }
 
-    private fun syncPlayerState() {
+    private fun syncProgressOnly() {
+        val video = _snapshot.value.activeVideo ?: return
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        currentClockPosMs = pos
+        val dur = player.duration.takeIf { it > 0L }
+            ?: (currentResolved?.durationSeconds?.times(1000L) ?: _progress.value.durationMs)
+        val buf = player.bufferedPosition.coerceAtLeast(pos)
+
+        val prev = _progress.value
+        if (prev.positionMs != pos || prev.durationMs != dur || prev.bufferedPositionMs != buf) {
+            _progress.value = PlaybackProgress(pos, dur, buf)
+        }
+
+        if (dur > 0L && pos > 1_000L) {
+            LocalLibraryStore.updatePlaybackProgress(video.videoId, pos, dur)
+        }
+    }
+
+    private fun syncPlayerState(updateSnapshotPosition: Boolean = false) {
         val video = _snapshot.value.activeVideo ?: return
         val pos = player.currentPosition.coerceAtLeast(0L)
         currentClockPosMs = pos
@@ -315,15 +377,30 @@ object PlaybackController {
             ?: (currentResolved?.durationSeconds?.times(1000L) ?: _snapshot.value.durationMs)
         val buf = player.bufferedPosition.coerceAtLeast(pos)
 
+        _progress.value = PlaybackProgress(pos, dur, buf)
+
+        val playing = player.isPlaying
+        val buffering = player.playbackState == Player.STATE_BUFFERING
+        val ended = player.playbackState == Player.STATE_ENDED
+
         _snapshot.update { s ->
-            s.copy(
-                isPlaying = player.isPlaying,
-                isBuffering = player.playbackState == Player.STATE_BUFFERING,
-                isEnded = player.playbackState == Player.STATE_ENDED,
-                positionMs = pos,
-                durationMs = dur,
-                bufferedPositionMs = buf
-            )
+            if (!updateSnapshotPosition &&
+                s.isPlaying == playing &&
+                s.isBuffering == buffering &&
+                s.isEnded == ended &&
+                s.durationMs == dur
+            ) {
+                s
+            } else {
+                s.copy(
+                    isPlaying = playing,
+                    isBuffering = buffering,
+                    isEnded = ended,
+                    positionMs = if (updateSnapshotPosition) pos else s.positionMs,
+                    durationMs = dur,
+                    bufferedPositionMs = if (updateSnapshotPosition) buf else s.bufferedPositionMs
+                )
+            }
         }
 
         if (dur > 0L && pos > 1_000L) {
@@ -346,7 +423,8 @@ object PlaybackController {
         val current = _snapshot.value.activeVideo ?: return
         if (current.videoId != updated.videoId) return
         _snapshot.update { it.copy(activeVideo = updated) }
-        LocalLibraryStore.recordWatch(updated, _snapshot.value.positionMs, _snapshot.value.durationMs)
+        LocalLibraryStore.recordWatch(updated, _progress.value.positionMs, _progress.value.durationMs)
+        notifyMediaMetadataChanged()
     }
 
     fun openAndPlay(
@@ -400,11 +478,16 @@ object PlaybackController {
 
         player.stop()
         player.clearMediaItems()
-        ensurePlaybackServiceRunning()
+        _progress.value = PlaybackProgress(resumeAtMs, 0L, resumeAtMs)
 
         resolveJob = mainScope.launch {
             val captionsDeferred = async(Dispatchers.IO) {
                 runCatching { InnerTubeClient.getCaptionTracks(video.videoId) }.getOrDefault(emptyList())
+            }
+
+            // Report playback to signed-in YouTube account watch history in background
+            launch(Dispatchers.IO) {
+                runCatching { InnerTubeClient.reportWatchHistory(video.videoId) }
             }
 
             val streamResult = runCatching {
@@ -578,6 +661,8 @@ object PlaybackController {
         player.playWhenReady = true
         val effectiveSpeed = if (_snapshot.value.isSpeedBoostActive) 2.0f else _snapshot.value.playbackSpeed
         player.playbackParameters = PlaybackParameters(effectiveSpeed)
+        ensurePlaybackServiceRunning()
+        notifyMediaMetadataChanged()
     }
 
     private fun buildSelectedSubtitles(): List<MediaItem.SubtitleConfiguration> {
@@ -827,7 +912,12 @@ object PlaybackController {
             player.stop()
             player.clearMediaItems()
         }
+        mediaControllerFuture?.let { future ->
+            runCatching { MediaController.releaseFuture(future) }
+        }
+        mediaControllerFuture = null
         currentResolved = null
+        _progress.value = PlaybackProgress()
         _snapshot.update {
             PlaybackSnapshot(
                 autoplayNext = it.autoplayNext,
@@ -946,15 +1036,20 @@ object PlaybackController {
 
     private fun ensurePlaybackServiceRunning() {
         val ctx = appContext ?: return
+        if (mediaControllerFuture != null) return
         runCatching {
-            val intent = Intent(ctx, MyTubePlaybackService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(ctx, intent)
-            } else {
-                ctx.startService(intent)
-            }
+            val token = SessionToken(ctx, ComponentName(ctx, MyTubePlaybackService::class.java))
+            val future = MediaController.Builder(ctx, token).buildAsync()
+            mediaControllerFuture = future
+            future.addListener({
+                runCatching { future.get() }.onFailure { e ->
+                    Log.w(TAG, "MediaController connection failed: ${e.message}")
+                    mediaControllerFuture = null
+                }
+            }, androidx.core.content.ContextCompat.getMainExecutor(ctx))
         }.onFailure { e ->
-            Log.w(TAG, "Could not start MyTubePlaybackService: ${e.message}")
+            Log.w(TAG, "Could not connect to MyTubePlaybackService: ${e.message}")
+            mediaControllerFuture = null
         }
     }
 }

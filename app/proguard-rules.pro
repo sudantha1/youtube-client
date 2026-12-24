@@ -47,6 +47,19 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Media3 ExoPlayer & MediaSessionService (prevent R8 stripping reflection constructors)
+-keep class androidx.media3.session.** { *; }
+-keep class androidx.media3.exoplayer.hls.** { *; }
+-keep class androidx.media3.exoplayer.dash.** { *; }
+-keep class androidx.media3.datasource.okhttp.** { *; }
+-keep class com.mytube.app.player.MyTubePlaybackService { *; }
+-keep class com.mytube.app.data.potoken.PoTokenService { *; }
+-keep class com.mytube.app.data.innertube.** { *; }
+-keep class com.mytube.app.data.cache.** { *; }
+
+# ProfileInstaller
+-keep class androidx.profileinstaller.** { *; }
+
 # Ktor & OkHttp
 -dontwarn java.lang.management.**
 -dontwarn kotlin.reflect.full.**
