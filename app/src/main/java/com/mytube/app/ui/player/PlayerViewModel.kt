@@ -309,13 +309,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         return base.copy(
             title = base.title.ifBlank { stream?.title ?: seed.title },
             channelId = base.channelId.ifBlank { stream?.channelId ?: seed.channelId },
-            channelName = base.channelName.ifBlank { stream?.author ?: seed.channelName },
+            channelName = base.channelName.ifBlank { stream?.channelName ?: seed.channelName },
             channelHandle = base.channelHandle.ifBlank { seed.channelHandle },
             channelAvatarUrl = base.channelAvatarUrl.ifBlank { seed.channelAvatarUrl },
             viewCountText = base.viewCountText.ifBlank { seed.viewCount },
             publishedText = base.publishedText.ifBlank { seed.publishedTime },
             publishDateText = base.publishDateText.ifBlank {
-                formatIsoDate(stream?.publishDateIso.orEmpty())
+                stream?.publishDateText.orEmpty()
             },
             description = base.description.ifBlank { stream?.description.orEmpty() },
             durationSeconds = base.durationSeconds.takeIf { it > 0 }
@@ -411,8 +411,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val builder = DefaultTrackSelector.Parameters.Builder(getApplication())
         val quality = state.selectedQuality
         if (quality.height > 0 && usingAdaptiveSource) {
-            builder.setMaxVideoWidth((quality.height * 16) / 9)
-            builder.setMaxVideoHeight(quality.height)
+            builder.setMaxVideoSize((quality.height * 16) / 9, quality.height)
         }
         val caption = state.selectedCaption
         if (caption == null) {
