@@ -1776,7 +1776,11 @@ object InnerTubeClient {
         return StreamManifest(hlsUrl = hls, dashUrl = dash, formats = formats)
     }
 
-    private fun parseStreamPayload(root: JSONObject, manifest: StreamManifest): StreamPayload {
+    private fun parseStreamPayload(
+        root: JSONObject,
+        manifest: StreamManifest,
+        userAgent: String
+    ): StreamPayload {
         val vd = root.optJSONObject("videoDetails")
         val micro = root.optJSONObject("microformat")
             ?.optJSONObject("playerMicroformatRenderer")
@@ -1827,8 +1831,53 @@ object InnerTubeClient {
             thumbnailUrl = thumb,
             publishDateIso = micro?.optString("publishDate").orEmpty(),
             isLive = vd?.optBoolean("isLiveContent", false) == true ||
-                micro?.has("liveBroadcastDetails") == true
+                micro?.has("liveBroadcastDetails") == true,
+            userAgent = userAgent
         )
+    }
+
+    /**
+     * Probe a stream URL the same way the player will request it (matching
+     * User-Agent + a 1-byte range GET). Returns the HTTP status, or -1 when the
+     * request failed for a non-HTTP reason (treated as inconclusive).
+     */
+    private fun probeStreamUrl(url: String, userAgent: String): Int {
+        return try {
+            val builder = Request.Builder()
+                .url(url)
+                .header("Range", "bytes=0-0")
+                .get()
+            if (userAgent.isNotBlank()) {
+                builder.header("User-Agent", userAgent)
+            }
+            httpClient.newCall(builder.build()).execute().use { response ->
+                response.code
+            }
+        } catch (ignored: Exception) {
+            -1
+        }
+    }
+
+    /**
+     * A payload is accepted only if at least one URL in it survives a probe
+     * with the issuing client's User-Agent. Hard-rejects 401/403/404/410 so the
+     * client loop can move on to the next player client; any other status
+     * (2xx, 405, 429, 5xx, network errors) is considered inconclusive.
+     */
+    private fun validateStreamPayload(payload: StreamPayload): Boolean {
+        val manifest = payload.manifest
+        val candidates = ArrayList<String>(4)
+        manifest.hlsUrl?.let { candidates.add(it) }
+        manifest.dashUrl?.let { candidates.add(it) }
+        manifest.progressive.take(2).forEach { candidates.add(it.url) }
+        if (candidates.isEmpty()) return false
+        for (url in candidates) {
+            val code = probeStreamUrl(url, payload.userAgent)
+            if (code != 401 && code != 403 && code != 404 && code != 410) {
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -1839,12 +1888,12 @@ object InnerTubeClient {
         withContext(Dispatchers.IO) {
             val specs = listOf(
                 PlayerClientSpec(
-                    "IOS", "20.10.4",
-                    "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU OS 18_3 like Mac OS X;)"
-                ),
-                PlayerClientSpec(
                     "ANDROID", "19.09.37",
                     "com.google.android.youtube/19.09.37 (Linux; U; Android 14; en_US) gzip"
+                ),
+                PlayerClientSpec(
+                    "IOS", "20.10.4",
+                    "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU OS 18_3 like Mac OS X;)"
                 ),
                 PlayerClientSpec("WEB", CLIENT_VERSION, USER_AGENT),
                 PlayerClientSpec(
@@ -1895,7 +1944,12 @@ object InnerTubeClient {
                     lastReason = lastReason.ifBlank { "No playable streams" }
                     continue
                 }
-                return@withContext parseStreamPayload(current, manifest)
+                val payload = parseStreamPayload(current, manifest, spec.userAgent)
+                if (validateStreamPayload(payload)) {
+                    return@withContext payload
+                }
+                lastReason = "Stream URLs rejected by YouTube (HTTP 403)"
+                continue
             }
 
             throw IOException(

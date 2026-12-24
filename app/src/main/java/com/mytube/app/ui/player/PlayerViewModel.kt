@@ -37,6 +37,13 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DashMediaSource
+import androidx.media3.exoplayer.source.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
 
 @Immutable
 data class PlayerUiState(
@@ -100,6 +107,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var sleepTimer: CountDownTimer? = null
     private var usingAdaptiveSource = false
 
+    // googlevideo enforces the User-Agent of the InnerTube client the URL was
+    // issued to — requests with ExoPlayer's default UA get HTTP 403.
+    private val httpFactory = DefaultHttpDataSource.Factory()
+        .setConnectTimeoutMs(8_000)
+        .setReadTimeoutMs(8_000)
+    private var currentUa: String = ""
+    private val urlFallbackQueue = ArrayDeque<String>()
+
     init {
         trackSelector = DefaultTrackSelector(getApplication())
         player = ExoPlayer.Builder(getApplication())
@@ -118,9 +133,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val manifest = currentManifest
+                val nextUrl = urlFallbackQueue.removeFirstOrNull()
+                if (nextUrl != null && manifest != null && !_state.value.isLoading) {
+                    // Silent fallback: HLS → DASH → progressive (or vice versa)
+                    playUrl(nextUrl, player.currentPosition, manifest)
+                    return
+                }
+                val detail = error.cause?.message ?: error.message ?: "Playback failed"
                 _state.update {
                     it.copy(
-                        playbackError = error.message ?: "Playback failed",
+                        playbackError = "Source error — $detail",
                         isBuffering = false,
                         isPlaying = false
                     )
@@ -189,6 +212,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         currentCaptions = emptyList()
         commentTokens = emptyList()
         transcriptParams = null
+        currentUa = ""
+        urlFallbackQueue.clear()
 
         player.stop()
         player.clearMediaItems()
@@ -237,6 +262,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             currentManifest = stream?.manifest
             currentCaptions = stream?.captions ?: emptyList()
+            currentUa = stream?.userAgent.orEmpty()
             commentTokens = page?.commentTokens ?: emptyList()
             transcriptParams = page?.transcriptParams
 
@@ -425,36 +451,81 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun applySource(quality: QualityOption, resumeAt: Long) {
         val manifest = currentManifest ?: return
-        var url: String? = null
-        usingAdaptiveSource = false
+        val candidates = LinkedHashSet<String>()
 
         if (quality.height == 0) {
-            url = manifest.hlsUrl ?: manifest.dashUrl ?: manifest.bestProgressive()?.url
-            usingAdaptiveSource = url == manifest.hlsUrl || url == manifest.dashUrl
+            manifest.hlsUrl?.let { candidates.add(it) }
+            manifest.dashUrl?.let { candidates.add(it) }
+            manifest.bestProgressive()?.url?.let { candidates.add(it) }
         } else {
-            val progressive = manifest.progressiveForHeight(quality.height)
-            if (progressive != null) {
-                url = progressive.url
-            } else {
-                url = manifest.dashUrl ?: manifest.hlsUrl
-                    ?: manifest.bestProgressive()?.url
-                usingAdaptiveSource = true
-            }
+            manifest.progressiveForHeight(quality.height)?.url?.let { candidates.add(it) }
+            manifest.dashUrl?.let { candidates.add(it) }
+            manifest.hlsUrl?.let { candidates.add(it) }
+            manifest.bestProgressive()?.url?.let { candidates.add(it) }
         }
 
-        if (url == null) {
+        if (candidates.isEmpty()) {
             _state.update { it.copy(playbackError = "No stream available") }
             return
         }
 
+        urlFallbackQueue.clear()
+        urlFallbackQueue.addAll(candidates.drop(1))
+        playUrl(candidates.first(), resumeAt, manifest)
+    }
+
+    private fun playUrl(url: String, resumeAt: Long, manifest: StreamManifest) {
+        usingAdaptiveSource = url == manifest.hlsUrl || url == manifest.dashUrl
+
+        // Use the exact client UA the URL was issued with (403 otherwise),
+        // plus a YouTube Referer for browser-issued (WEB/MWEB) URLs.
+        val ua = currentUa.ifBlank {
+            "com.google.android.youtube/19.09.37 (Linux; U; Android 14; en_US) gzip"
+        }
+        httpFactory.setUserAgent(ua)
+        if (ua.startsWith("Mozilla")) {
+            httpFactory.setDefaultRequestProperties(
+                mapOf("Referer" to "https://www.youtube.com/watch?v=${_state.value.videoId}")
+            )
+        } else {
+            httpFactory.setDefaultRequestProperties(emptyMap())
+        }
+
         updateTrackSelectorParams()
-        player.setMediaItem(buildMediaItem(url), resumeAt.coerceAtLeast(0L))
+
+        // Create the source explicitly by type — googlevideo manifest URLs are
+        // extension-less sometimes, so content-type inference can misfire.
+        val plainItem = MediaItem.Builder().setUri(url).build()
+        val base: MediaSource = when {
+            isHlsUrl(url) -> HlsMediaSource.Factory(httpFactory).createMediaSource(plainItem)
+            isDashUrl(url) -> DashMediaSource.Factory(httpFactory).createMediaSource(plainItem)
+            else -> ProgressiveMediaSource.Factory(httpFactory).createMediaSource(plainItem)
+        }
+
+        // Attach caption tracks (subtitle configs live on the full MediaItem)
+        val subs = buildMediaItem(url).subtitleConfigurations
+        val source: MediaSource = if (subs.isEmpty()) {
+            base
+        } else {
+            val subSources = subs.map { cfg ->
+                SingleSampleMediaSource.Factory(httpFactory)
+                    .createMediaSource(cfg, C.TIME_UNSET)
+            }
+            MergingMediaSource(base, *subSources.toTypedArray())
+        }
+
+        player.setMediaSource(source, resumeAt.coerceAtLeast(0L))
         player.prepare()
         player.playWhenReady = true
         player.playbackParameters = PlaybackParameters(_state.value.playbackSpeed)
-        player.volume = if (_state.value.stableVolume) 1f else 1f
         _state.update { it.copy(playbackError = null) }
     }
+
+    private fun isHlsUrl(url: String): Boolean =
+        url.contains(".m3u8", ignoreCase = true) || url.contains("/hls/", ignoreCase = true)
+
+    private fun isDashUrl(url: String): Boolean =
+        url.contains(".mpd", ignoreCase = true) || url.contains("/dash/", ignoreCase = true)
 
     fun togglePlayPause() {
         if (player.playbackState == Player.STATE_ENDED) {
@@ -509,17 +580,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun selectCaption(languageCode: String?) {
         val resumeAt = player.currentPosition
         _state.update { it.copy(selectedCaption = languageCode) }
-        val manifest = currentManifest ?: return
-        val url = when (_state.value.selectedQuality.height) {
-            0 -> manifest.hlsUrl ?: manifest.dashUrl ?: manifest.bestProgressive()?.url
-            else -> manifest.progressiveForHeight(_state.value.selectedQuality.height)?.url
-                ?: manifest.dashUrl ?: manifest.hlsUrl ?: manifest.bestProgressive()?.url
-        } ?: return
-        updateTrackSelectorParams()
-        player.setMediaItem(buildMediaItem(url), resumeAt)
-        player.prepare()
-        player.playWhenReady = true
-        player.playbackParameters = PlaybackParameters(_state.value.playbackSpeed)
+        applySource(_state.value.selectedQuality, resumeAt)
     }
 
     fun toggleLoop() {

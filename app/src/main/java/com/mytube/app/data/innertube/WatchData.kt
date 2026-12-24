@@ -93,7 +93,8 @@ data class StreamPayload(
     val keywords: List<String> = emptyList(),
     val thumbnailUrl: String = "",
     val publishDateIso: String = "",
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    val userAgent: String = ""
 )
 
 @Immutable
