@@ -960,21 +960,28 @@ object InnerTubeClient {
                     ?.takeIf { it.isNotBlank() }?.let { title = it }
             }
 
-            val likeBtn = overlay.optJSONObject("likeButton")
-            likeCount = readText(
-                likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountWithLikeText")
-            ).ifBlank {
-                readText(
-                    likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountText")
-                )
-            }.ifBlank {
-                likeBtn?.optJSONObject("likeButtonViewModel")
-                    ?.optJSONObject("toggleButtonViewModel")
-                    ?.optJSONObject("toggleButtonViewModel")
-                    ?.optJSONObject("defaultButtonViewModel")
-                    ?.optJSONObject("buttonViewModel")
-                    ?.optString("title")
-                    .orEmpty()
+            // Shorts responses can expose the like total in several different
+            // renderer/view-model shapes. Search the overlay recursively first,
+            // then retain the legacy direct paths as a compatibility fallback.
+            likeCount = findLikeCount(overlay).orEmpty()
+
+            if (likeCount.isBlank()) {
+                val likeBtn = overlay.optJSONObject("likeButton")
+                likeCount = readText(
+                    likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountWithLikeText")
+                ).ifBlank {
+                    readText(
+                        likeBtn?.optJSONObject("likeButtonRenderer")?.optJSONObject("likeCountText")
+                    )
+                }.ifBlank {
+                    likeBtn?.optJSONObject("likeButtonViewModel")
+                        ?.optJSONObject("toggleButtonViewModel")
+                        ?.optJSONObject("toggleButtonViewModel")
+                        ?.optJSONObject("defaultButtonViewModel")
+                        ?.optJSONObject("buttonViewModel")
+                        ?.optString("title")
+                        .orEmpty()
+                }
             }
 
             val commentBtn = overlay.optJSONObject("viewCommentsButton")
