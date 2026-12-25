@@ -143,6 +143,16 @@ internal class DiskReadAhead(
         window: LongRange,
         positionMs: Long,
     ) {
+        // Disabled to prevent disk cache bloat (previously filled 500MB+ in 10 minutes).
+        return
+    }
+
+    @Suppress("unused")
+    private suspend fun legacyWrite(
+        targets: List<Stream>,
+        window: LongRange,
+        positionMs: Long,
+    ) {
         val budget = DiskReadAheadPolicy.budgetBytes(PlayerCacheManager.configuredLimits(context).videoBytes)
         val source = cacheManager.createWritingDataSource() ?: return
         var stepStart = window.first

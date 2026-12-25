@@ -23,19 +23,27 @@ data class MediaCacheLimits(
 object MediaCacheSizes {
     const val UNLIMITED_MB = 0
     const val ARTWORK_AUTOMATIC_MB = 0
-    const val DEFAULT_MEDIA_MB = 500
+    const val DEFAULT_MEDIA_MB = 48
+    const val MAX_MEDIA_CAP_MB = 64
+    const val MAX_ARTWORK_CAP_MB = 32
 
-    val MEDIA_OPTIONS_MB = listOf(100, 200, 500, 1024, 2048, 5120, UNLIMITED_MB)
+    val MEDIA_OPTIONS_MB = listOf(16, 32, 48, 64)
 
     /** The range a typed-in size may take (#1660). */
-    const val CUSTOM_MIN_MB = 50
-    const val CUSTOM_MAX_MB = 50 * 1024
-    val ARTWORK_OPTIONS_MB = listOf(ARTWORK_AUTOMATIC_MB, 100, 200, 500, 1024)
+    const val CUSTOM_MIN_MB = 16
+    const val CUSTOM_MAX_MB = 64
+    val ARTWORK_OPTIONS_MB = listOf(ARTWORK_AUTOMATIC_MB, 16, 24, 32)
 
     private const val BYTES_PER_MB = 1024L * 1024L
 
-    /** 0 stays 0, which the media caches read as no limit. */
-    fun mediaBytes(megabytes: Int): Long = if (megabytes <= UNLIMITED_MB) 0L else megabytes * BYTES_PER_MB
+    /** Strictly capped at [MAX_MEDIA_CAP_MB] so disk cache never bloats. */
+    fun mediaBytes(megabytes: Int): Long {
+        val clamped = if (megabytes <= UNLIMITED_MB) DEFAULT_MEDIA_MB else megabytes.coerceIn(CUSTOM_MIN_MB, MAX_MEDIA_CAP_MB)
+        return clamped * BYTES_PER_MB
+    }
 
-    fun artworkBytes(megabytes: Int): Long? = if (megabytes <= ARTWORK_AUTOMATIC_MB) null else megabytes * BYTES_PER_MB
+    fun artworkBytes(megabytes: Int): Long {
+        val clamped = if (megabytes <= ARTWORK_AUTOMATIC_MB) MAX_ARTWORK_CAP_MB else megabytes.coerceIn(16, MAX_ARTWORK_CAP_MB)
+        return clamped * BYTES_PER_MB
+    }
 }

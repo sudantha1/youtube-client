@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Flow</string>
+    <string name="app_name">MyTube</string>
     <string name="subscriptions_search_placeholder">Caută abonările ...</string>
     <string name="subscriptions_sort_label">Sortează canalele</string>
     <string name="subscriptions_sort_default">Predefinit</string>

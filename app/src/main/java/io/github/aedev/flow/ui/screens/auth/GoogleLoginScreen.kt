@@ -532,7 +532,7 @@ private fun GoogleWelcomeLanding(
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text = "Welcome to Flow",
+                text = "Welcome to MyTube",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,

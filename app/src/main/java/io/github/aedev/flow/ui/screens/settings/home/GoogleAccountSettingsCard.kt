@@ -62,7 +62,7 @@ internal fun GoogleAccountSettingsCard(
             onDismissRequest = { showSignOutDialog = false },
             title = { Text("Sign out of Google Account?") },
             text = {
-                Text("You will be signed out of Flow and returned to the Google Sign-In screen. All YouTube and YouTube Music content requires a Google Account.")
+                Text("You will be signed out of MyTube and returned to the Google Sign-In screen. All YouTube and YouTube Music content requires a Google Account.")
             },
             confirmButton = {
                 Button(

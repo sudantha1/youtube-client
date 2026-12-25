@@ -45,5 +45,5 @@ jobs:
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Flow-signed-apk
+          name: MyTube-signed-apk
           path: app/build/outputs/apk/github/release/*-universal-release.apk

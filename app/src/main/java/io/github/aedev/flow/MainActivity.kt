@@ -185,6 +185,41 @@ class MainActivity : ComponentActivity() {
             window.decorView.isForceDarkAllowed = false
         }
 
+        // Request the highest native refresh rate (90Hz/120Hz) matching the current resolution for silky-smooth scrolling.
+        runCatching {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+            val currentMode = activeDisplay?.mode
+            val bestMode =
+                activeDisplay?.supportedModes
+                    ?.filter { currentMode == null || (it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight) }
+                    ?.maxByOrNull { it.refreshRate }
+            if (bestMode != null) {
+                val lp = window.attributes
+                lp.preferredDisplayModeId = bestMode.modeId
+                window.attributes = lp
+            }
+        }
+
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy
+                    .Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .build(),
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy
+                    .Builder()
+                    .detectLeakedSqlLiteObjects()
+                    .detectLeakedClosableObjects()
+                    .penaltyLog()
+                    .build(),
+            )
+        }
+
         // Player setup reads DataStore and opens the media cache index, so it runs off the main
         // thread and settles after the first frame instead of blocking onCreate.
         lifecycleScope.launch { GlobalPlayerState.initializeAsync(applicationContext) }
@@ -200,11 +235,6 @@ class MainActivity : ComponentActivity() {
         // Snapshot lives in the process, not the activity: onUserLeaveHint/onStop read it
         // synchronously and must still see it after a recreation they run inside of (#817).
         lifecyclePlaybackPreferences.observeIn(lifecycleScope)
-
-        // Initialize Neuro Engine (Recommendation System)
-        lifecycleScope.launch(Dispatchers.IO) {
-            FlowNeuroEngine.initialize(applicationContext)
-        }
 
         val dataManager = LocalDataManager(applicationContext)
 

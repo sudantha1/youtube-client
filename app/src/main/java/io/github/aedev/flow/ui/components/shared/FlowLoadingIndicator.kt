@@ -6,21 +6,27 @@
 
 package io.github.aedev.flow.ui.components.shared
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LoadingIndicatorDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** The Appearance switch that swaps the M3 Expressive loading indicator for the circular one. */
@@ -44,8 +50,7 @@ fun FlowSpinner(
 }
 
 /**
- * Full-surface loading state. Only ever composed while a surface has nothing else to show, so the
- * indicator runs while it is on screen and leaves the tree with it.
+ * Full-surface loading state with MyTube branding and smooth M3 Expressive animation.
  */
 @Composable
 fun FlowLoadingIndicator(modifier: Modifier = Modifier) {
@@ -53,7 +58,19 @@ fun FlowLoadingIndicator(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        FlowSpinner()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            FlowLogo(modifier = Modifier.width(64.dp))
+            Text(
+                text = "MyTube",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            FlowSpinner()
+        }
     }
 }
 

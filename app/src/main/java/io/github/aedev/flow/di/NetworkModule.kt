@@ -31,7 +31,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
     // Cache configuration
-    private const val CACHE_SIZE_MB = 100L * 1024L * 1024L // 100MB cache
+    private const val CACHE_SIZE_MB = 12L * 1024L * 1024L // 12MB HTTP cache
 
     // Timeout configuration (in seconds)
     private const val CONNECT_TIMEOUT = 15L

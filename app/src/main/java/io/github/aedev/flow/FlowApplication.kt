@@ -183,6 +183,16 @@ class FlowApplication :
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             // Left by the InnerTube HTTP cache of older builds; nothing writes to it any more.
             cacheDir.resolve("innertube_http_cache").deleteRecursively()
+            // Auto-prune oversized media/image/http caches if total cacheDir exceeds 110 MB.
+            runCatching {
+                val totalBytes = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                if (totalBytes > 110L * 1024L * 1024L) {
+                    listOf("exoplayer_cache", "video_cache", "music_cache", "http_cache", "image_cache").forEach { dirName ->
+                        cacheDir.resolve(dirName).takeIf { it.exists() }?.deleteRecursively()
+                    }
+                    Log.i(TAG, "Pruned oversized cache (${totalBytes / (1024 * 1024)} MB)")
+                }
+            }
         }
 
         DiscordPresenceRuntime.initialize(this, okHttpClient)

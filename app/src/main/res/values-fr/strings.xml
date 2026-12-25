@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Flow</string>
-    <string name="app_launcher_name" translatable="false">Flow</string>
+    <string name="app_name">MyTube</string>
+    <string name="app_launcher_name" translatable="false">MyTube</string>
     <string name="subscriptions_search_placeholder">Rechercher dans les abonnements…</string>
     <string name="subscriptions_sort_label">Trier les chaînes</string>
     <string name="subscriptions_sort_default">Par défaut</string>
@@ -56,7 +56,7 @@
     <string name="copy_logs">Copier les journaux</string>
     <string name="logs_copied">Journaux copiés</string>
     <string name="logs_copy_failed">Impossible de copier les journaux</string>
-    <string name="channel_error_log_clip_label">Journal d\'erreurs de chaîne Flow</string>
+    <string name="channel_error_log_clip_label">Journal d\'erreurs de chaîne MyTube</string>
     <string name="shorts">Shorts</string>
     <string name="failed_to_load_channel">Échec du chargement de la chaîne</string>
     <string name="subscribers">Abonnés</string>
@@ -87,7 +87,7 @@
     <string name="local_media_empty_title">Aucun élément %1$s trouvé</string>
     <string name="local_media_empty_body">Les vidéos et la musique stockées sur cet appareil apparaîtront ici.</string>
     <string name="local_media_permission_title">Autorisation requise</string>
-    <string name="local_media_permission_body">Autorisez l\'accès à vos médias afin que Flow puisse détecter et lire les vidéos et la musique locales.</string>
+    <string name="local_media_permission_body">Autorisez l\'accès à vos médias afin que MyTube puisse détecter et lire les vidéos et la musique locales.</string>
     <string name="local_media_grant">Accorder l\'accès</string>
     <string name="library_settings_data_header"><![CDATA[Paramètres et données]]></string>
     <string name="library_manage_data_label">Gérer les données</string>
@@ -407,7 +407,7 @@
     <string name="check_out_video_template">Découvrez cette vidéo : %1$s\nhttps://youtube.com/watch?v=%2$s</string>
     <string name="share_link_only_template">https://youtube.com/watch?v=%1$s</string>
     <string name="check_out_short_template">Découvrez ce Short : %1$s\nhttps://youtube.com/shorts/%2$s</string>
-    <string name="link_not_supported">Flow ne peut pas ouvrir ce type de lien</string>
+    <string name="link_not_supported">MyTube ne peut pas ouvrir ce type de lien</string>
     <string name="content_settings_share_without_text_title">Partager les liens sans texte</string>
     <string name="content_settings_share_without_text_subtitle">Partager uniquement le lien de la vidéo, sans le message « Découvrez cette vidéo »</string>
     <string name="related_videos">Vidéos associées</string>
@@ -419,7 +419,7 @@
     <string name="play_mode_suggestion_body">Cette vidéo dure moins de 2 minutes. Souhaitez-vous passer sur un lecteur dédié ?</string>
     <string name="shorts_player">Lecteur de Shorts</string>
     <string name="music_player">Lecteur musical</string>
-    <string name="music_service_disabled">Impossible de lire la musique. Le service musical de Flow est désactivé sur cet appareil.</string>
+    <string name="music_service_disabled">Impossible de lire la musique. Le service musical de MyTube est désactivé sur cet appareil.</string>
     <plurals name="channels_count">
         <item quantity="one">%d chaîne</item>
         <item quantity="many">%d chaînes</item>
@@ -568,7 +568,7 @@
     <string name="new_update_available">Nouvelle mise à jour disponible</string>
     <string name="update_available_template">%1$s est maintenant disponible</string>
     <string name="release_notes">NOTES DE VERSION</string>
-    <string name="update_flow">Mettre à jour Flow</string>
+    <string name="update_flow">Mettre à jour MyTube</string>
     <string name="maybe_later">Plus tard</string>
     <!-- Navigation -->
     <string name="nav_home">Accueil</string>
@@ -648,7 +648,7 @@
     <string name="channel_links">Liens</string>
     <string name="artist">Artiste</string>
     <string name="playlist">Playlist</string>
-    <string name="app_name_uppercase">FLOW</string>
+    <string name="app_name_uppercase">MyTube</string>
     <string name="notification_badge_9_plus">9+</string>
     <string name="personalized_feed">Votre flux personnalisé</string>
     <plurals name="videos_curated_template">
@@ -715,11 +715,11 @@
     <string name="you">Vous</string>
     <string name="empty_downloads">Aucun téléchargement pour le moment</string>
     <string name="downloads_recover_title">Retrouver les téléchargements d\'une installation précédente</string>
-    <string name="downloads_recover_body">Flow enregistre les téléchargements dans Download/Flow et Music/Flow. Pour lister les fichiers enregistrés lors d\'une installation précédente, autorisez l\'accès aux vidéos et à l\'audio.</string>
+    <string name="downloads_recover_body">MyTube enregistre les téléchargements dans Download/MyTube et Music/MyTube. Pour lister les fichiers enregistrés lors d\'une installation précédente, autorisez l\'accès aux vidéos et à l\'audio.</string>
     <string name="downloads_recover_allow">Autoriser l\'accès</string>
     <string name="downloads_recover_dismiss">Pas maintenant</string>
     <string name="downloads_folder_lost_title">Sélectionner à nouveau votre dossier de téléchargement</string>
-    <string name="downloads_folder_lost_body">Flow a perdu l\'accès au dossier choisi pour les téléchargements, comme cela se produit après une réinstallation. Sélectionnez-le à nouveau pour retrouver vos anciens téléchargements et continuer à y enregistrer vos fichiers.</string>
+    <string name="downloads_folder_lost_body">MyTube a perdu l\'accès au dossier choisi pour les téléchargements, comme cela se produit après une réinstallation. Sélectionnez-le à nouveau pour retrouver vos anciens téléchargements et continuer à y enregistrer vos fichiers.</string>
     <string name="downloads_folder_lost_choose">Choisir un dossier</string>
     <plurals name="downloads_recovered_count">
         <item quantity="one">%d téléchargement retrouvé depuis une installation précédente</item>
@@ -948,15 +948,15 @@
     <string name="notifications_empty_body">Vous êtes à jour ! Les nouvelles publications de vos abonnements apparaîtront ici.</string>
     <!-- Settings Screen -->
     <string name="settings_title">Paramètres</string>
-    <string name="settings_flow_engine_header">Moteur Flow</string>
+    <string name="settings_flow_engine_header">Moteur MyTube</string>
     <string name="settings_active_learning">APPRENTISSAGE ACTIF</string>
-    <string name="settings_reset_brain_title">Réinitialiser la personnalité de Flow ?</string>
-    <string name="settings_reset_brain_body">Cela efface votre profil Flow Brain.\n\n• Les sujets appris sont oubliés.\n• Les traits de personnalité sont réinitialisés.\n• Les recommandations reviennent par défaut.\n\nCette action est irréversible.</string>
+    <string name="settings_reset_brain_title">Réinitialiser la personnalité de MyTube ?</string>
+    <string name="settings_reset_brain_body">Cela efface votre profil MyTube Brain.\n\n• Les sujets appris sont oubliés.\n• Les traits de personnalité sont réinitialisés.\n• Les recommandations reviennent par défaut.\n\nCette action est irréversible.</string>
     <string name="settings_reset_everything">Tout réinitialiser</string>
     <string name="settings_analyzing_interactions">Analyse de vos interactions en cours…</string>
     <string name="settings_view_analytics">Voir les statistiques</string>
     <!-- Deep Flow Mode -->
-    <string name="deep_flow_mode_title">Mode Deep Flow</string>
+    <string name="deep_flow_mode_title">Mode Deep MyTube</string>
     <string name="deep_flow_mode_subtitle">Mettre en pause l\'apprentissage et l\'historique de recherche</string>
     <string name="deep_flow_learning_paused">APPRENTISSAGE EN PAUSE</string>
     <string name="deep_flow_expires_in">Expire dans %s</string>
@@ -964,18 +964,18 @@
     <string name="deep_flow_expire_duration_subtitle">L\'apprentissage reprend automatiquement après %s</string>
     <string name="deep_flow_save_history_title">Enregistrer dans l\'historique de lecture</string>
     <string name="deep_flow_save_history_subtitle">Conserver l\'historique de lecture sans orienter les recommandations</string>
-    <string name="deep_flow_scrobble_title">Scrobbler pendant Deep Flow</string>
-    <string name="taste_learning_paused">Deep Flow est activé, l\'apprentissage est en pause</string>
+    <string name="deep_flow_scrobble_title">Scrobbler pendant Deep MyTube</string>
+    <string name="taste_learning_paused">Deep MyTube est activé, l\'apprentissage est en pause</string>
     <string name="deep_flow_scrobble_subtitle">Continuer d\'envoyer les écoutes vers Last.fm, Libre.fm et ListenBrainz</string>
     <string name="deep_flow_on_search_title">Afficher dans la recherche</string>
-    <string name="deep_flow_on_search_subtitle">Un interrupteur Deep Flow au-dessus des recherches récentes</string>
-    <string name="deep_flow_long_press_hint">Maintenez appuyé sur le logo ou le nom Flow sur l\'accueil pour basculer Deep Flow</string>
+    <string name="deep_flow_on_search_subtitle">Un interrupteur Deep MyTube au-dessus des recherches récentes</string>
+    <string name="deep_flow_long_press_hint">Maintenez appuyé sur le logo ou le nom MyTube sur l\'accueil pour basculer Deep MyTube</string>
     <string name="deep_flow_dialog_title">Durée de la pause</string>
     <string name="deep_flow_dialog_body">Pendant combien de temps l\'apprentissage doit-il rester en pause ?</string>
-    <string name="deep_flow_enabled_message">Deep Flow activé</string>
-    <string name="deep_flow_disabled_message">Deep Flow désactivé</string>
-    <string name="deep_flow_expired_message">Le minuteur Deep Flow est terminé</string>
-    <string name="deep_flow_active_until_disabled">Deep Flow reste actif jusqu\'à ce que vous le désactiviez</string>
+    <string name="deep_flow_enabled_message">Deep MyTube activé</string>
+    <string name="deep_flow_disabled_message">Deep MyTube désactivé</string>
+    <string name="deep_flow_expired_message">Le minuteur Deep MyTube est terminé</string>
+    <string name="deep_flow_active_until_disabled">Deep MyTube reste actif jusqu\'à ce que vous le désactiviez</string>
     <string name="deep_flow_duration_never">Jamais</string>
     <string name="deep_flow_duration_1h">1 heure</string>
     <string name="deep_flow_duration_2h">2 heures</string>
@@ -995,7 +995,7 @@
     <string name="settings_header_about">À propos</string>
     <string name="settings_header_notifications">Notifications</string>
     <string name="settings_item_notifications">Préférences de notification</string>
-    <string name="settings_item_notifications_subtitle">Contrôler les notifications que Flow peut envoyer</string>
+    <string name="settings_item_notifications_subtitle">Contrôler les notifications que MyTube peut envoyer</string>
     <string name="notif_settings_title">Préférences de notification</string>
     <string name="notif_type_new_videos">Nouvelles vidéos</string>
     <string name="notif_type_new_videos_subtitle">Notifier lorsque les chaînes abonnées mettent en ligne de nouvelles vidéos</string>
@@ -1010,22 +1010,22 @@
     <string name="notif_type_reminders">Rappels de temps d\'écran</string>
     <string name="notif_type_reminders_subtitle">Rappels d\'heure du coucher et de pause dans Gestion du temps</string>
     <string name="notif_type_updates">Mises à jour de l\'application</string>
-    <string name="notif_type_updates_subtitle">Être averti lorsqu\'une nouvelle version de Flow est disponible</string>
+    <string name="notif_type_updates_subtitle">Être averti lorsqu\'une nouvelle version de MyTube est disponible</string>
     <string name="notif_type_general">Notifications générales</string>
     <string name="notif_type_general_subtitle">Alertes et annonces diverses de l\'application</string>
     <string name="notif_system_settings">Paramètres système des notifications</string>
     <string name="notif_system_settings_subtitle">Ouvrir les paramètres Android pour gérer les autorisations par chaîne</string>
     <string name="notif_check_interval_section_header">Planification de vérification du flux</string>
     <string name="notif_master_toggle">Activer les notifications</string>
-    <string name="notif_master_toggle_subtitle">Autoriser Flow à vérifier la présence de nouvelles vidéos en arrière-plan</string>
+    <string name="notif_master_toggle_subtitle">Autoriser MyTube à vérifier la présence de nouvelles vidéos en arrière-plan</string>
     <string name="notif_background_restricted_title">Les vérifications en arrière-plan sont restreintes</string>
-    <string name="notif_background_restricted_subtitle">Android bloque les vérifications lorsque Flow est fermé. Appuyez pour autoriser l\'activité en arrière-plan.</string>
+    <string name="notif_background_restricted_subtitle">Android bloque les vérifications lorsque MyTube est fermé. Appuyez pour autoriser l\'activité en arrière-plan.</string>
     <string name="notif_check_interval">Intervalle de vérification des nouvelles vidéos</string>
     <string name="notif_check_interval_subtitle_template">Vérifier toutes les %s</string>
     <string name="notif_check_interval_disabled">Les vérifications de notifications en arrière-plan sont désactivées</string>
     <string name="notif_check_interval_off_new_videos">Désactivé lorsque Nouvelles vidéos est désactivé</string>
     <string name="notif_check_interval_dialog_title">Intervalle de vérification</string>
-    <string name="notif_check_interval_dialog_body">Fréquence à laquelle Flow vérifie vos abonnements pour détecter de nouvelles vidéos.</string>
+    <string name="notif_check_interval_dialog_body">Fréquence à laquelle MyTube vérifie vos abonnements pour détecter de nouvelles vidéos.</string>
     <string name="notif_interval_15m">15 minutes</string>
     <string name="notif_interval_30m">30 minutes</string>
     <string name="notif_interval_1h">1 heure</string>
@@ -1062,10 +1062,10 @@
     <string name="settings_item_export_data_subtitle">Sauvegarder vos données</string>
     <string name="settings_item_import_data">Importer les données</string>
     <string name="settings_item_import_data_subtitle">Restaurer depuis une sauvegarde ou importer depuis d\'autres applications</string>
-    <string name="settings_item_about_flow">À propos de Flow</string>
+    <string name="settings_item_about_flow">À propos de MyTube</string>
     <string name="settings_item_about_flow_subtitle">Version, licence, contributeurs</string>
     <string name="settings_item_support">Assistance et dons</string>
-    <string name="settings_item_support_subtitle">Soutenir le développement de Flow</string>
+    <string name="settings_item_support_subtitle">Soutenir le développement de MyTube</string>
     <string name="settings_region_dialog_title">Sélectionner la région</string>
     <string name="settings_language_dialog_title">Sélectionner la langue de l\'application</string>
     <string name="settings_language_system_default">Par défaut du système</string>
@@ -1073,7 +1073,7 @@
     <string name="settings_export_failed">Échec de l\'exportation : %1$s</string>
     <!-- Appearance Screen -->
     <string name="appearance_title">Apparence</string>
-    <string name="appearance_subtitle">Personnaliser votre expérience Flow</string>
+    <string name="appearance_subtitle">Personnaliser votre expérience MyTube</string>
     <string name="appearance_current_theme">THÈME ACTUEL</string>
     <string name="appearance_category_all">Tout</string>
     <string name="appearance_category_light">Clair</string>
@@ -1146,11 +1146,11 @@
     <string name="appearance_system_dark_theme">Thème du mode sombre</string>
     <!-- App Icon Picker -->
     <string name="app_icon_picker_subtitle">Choisissez un style d\'icône de lanceur. La modification s\'applique immédiatement et le lanceur s\'actualisera brièvement.</string>
-    <string name="app_icon_picker_warning">La modification de l\'icône peut retirer temporairement Flow de votre écran d\'accueil. Ajoutez-la de nouveau depuis le tiroir d\'applications si nécessaire.</string>
+    <string name="app_icon_picker_warning">La modification de l\'icône peut retirer temporairement MyTube de votre écran d\'accueil. Ajoutez-la de nouveau depuis le tiroir d\'applications si nécessaire.</string>
     <string name="app_icon_apply_toast">Icône mise à jour - votre lanceur va s\'actualiser</string>
-    <string name="icon_name_flow_red">Flow Rouge</string>
-    <string name="icon_name_flow_light">Flow Clair</string>
-    <string name="icon_name_flow_play">Flow Play</string>
+    <string name="icon_name_flow_red">MyTube Rouge</string>
+    <string name="icon_name_flow_light">MyTube Clair</string>
+    <string name="icon_name_flow_play">MyTube Play</string>
     <string name="icon_name_amoled">Sombre AMOLED</string>
     <string name="icon_name_monochrome">Monochrome</string>
     <string name="icon_name_ghost">Fantôme</string>
@@ -1367,8 +1367,8 @@
     <string name="theme_desc_sky_blue">Une palette claire et aérienne aux bleus du ciel ouverts.</string>
     <string name="theme_name_cream_paper">Papier crème</string>
     <string name="theme_desc_cream_paper">Des tons papier chauds pour une lecture confortable en journée.</string>
-    <string name="theme_name_classic_dark">Flow par défaut</string>
-    <string name="theme_desc_classic_dark">La palette d\'origine de Flow avec l\'accent rouge YouTube.</string>
+    <string name="theme_name_classic_dark">MyTube par défaut</string>
+    <string name="theme_desc_classic_dark">La palette d\'origine de MyTube avec l\'accent rouge YouTube.</string>
     <string name="theme_name_true_black">Noir absolu</string>
     <string name="theme_desc_true_black">OLED pur</string>
     <string name="theme_name_monochrome">Monochrome</string>
@@ -1518,9 +1518,9 @@
     <string name="content_settings_home_subscriptions_subtitle">Mélanger les vidéos des chaînes que vous suivez dans l\'accueil</string>
     <string name="settings_section_watch_history">Historique de lecture</string>
     <string name="pause_watch_history_title">Mettre l\'historique de lecture en pause</string>
-    <string name="pause_watch_history_subtitle">Arrêter d\'enregistrer ce que vous regardez. Deep Flow met également l\'apprentissage en pause</string>
+    <string name="pause_watch_history_subtitle">Arrêter d\'enregistrer ce que vous regardez. Deep MyTube met également l\'apprentissage en pause</string>
     <string name="content_settings_show_app_logo_title">Afficher l\'icône du logo de l\'application</string>
-    <string name="content_settings_show_app_logo_subtitle">Afficher le logo Flow dans la barre supérieure de l\'accueil</string>
+    <string name="content_settings_show_app_logo_subtitle">Afficher le logo MyTube dans la barre supérieure de l\'accueil</string>
     <string name="settings_top_bar_profile_title">Profil dans la barre supérieure</string>
     <string name="settings_top_bar_profile_summary">Changer de profil depuis chaque onglet principal</string>
     <string name="settings_profile_menu_settings_title">Paramètres dans le menu du profil</string>
@@ -1618,7 +1618,7 @@
     <string name="content_settings_subs_ungrouped_title">Groupe Sans groupe</string>
     <string name="content_settings_subs_ungrouped_subtitle">Un filtre pour les chaînes n\'appartenant à aucun groupe</string>
     <string name="content_settings_nav_order_title">Ordre des onglets et onglet par défaut</string>
-    <string name="content_settings_nav_order_subtitle">Faites glisser pour réorganiser. Choisissez l\'onglet d\'ouverture de Flow.</string>
+    <string name="content_settings_nav_order_subtitle">Faites glisser pour réorganiser. Choisissez l\'onglet d\'ouverture de MyTube.</string>
     <string name="settings_subs_shorts_shelf_title">Étagère Shorts des abonnements</string>
     <string name="settings_subs_shorts_shelf_subtitle">Afficher une étagère Shorts dans le flux d\'abonnements</string>
     <string name="settings_home_shorts_shelf_title">Étagère Shorts de l\'écran d\'accueil</string>
@@ -1689,8 +1689,8 @@
     <string name="player_settings_background_play">Lecture en arrière-plan</string>
     <string name="pip_listen_in_background">Écouter en arrière-plan</string>
     <string name="player_settings_background_play_subtitle">Poursuivre la lecture lorsque l\'application est en arrière-plan</string>
-    <string name="player_settings_keep_playing_after_swipe">Continuer la lecture après la fermeture de Flow</string>
-    <string name="player_settings_keep_playing_after_swipe_subtitle">La lecture continue lorsque vous fermez Flow depuis les applications récentes</string>
+    <string name="player_settings_keep_playing_after_swipe">Continuer la lecture après la fermeture de MyTube</string>
+    <string name="player_settings_keep_playing_after_swipe_subtitle">La lecture continue lorsque vous fermez MyTube depuis les applications récentes</string>
     <string name="player_settings_shorts_background_play">Lecture des Shorts en arrière-plan</string>
     <string name="player_settings_shorts_background_play_subtitle">Poursuivre la lecture des Shorts lorsque l\'application est en arrière-plan</string>
     <string name="player_settings_shorts_pip">IncRustation vidéo (PiP) des Shorts</string>
@@ -1883,14 +1883,14 @@
     <string name="player_settings_audio_original_desc">Utilise la piste audio native de la vidéo</string>
     <string name="player_settings_subtitle_language">Langue de sous-titres préférée</string>
     <string name="player_settings_subtitle_language_dialog_title">Langue des sous-titres</string>
-    <string name="player_settings_subtitle_language_dialog_body">Les sous-titres s\'ouvrent dans cette langue lorsqu\'elle est disponible. Sinon, Flow traduit une piste existante.</string>
+    <string name="player_settings_subtitle_language_dialog_body">Les sous-titres s\'ouvrent dans cette langue lorsqu\'elle est disponible. Sinon, MyTube traduit une piste existante.</string>
     <string name="player_settings_subtitle_language_none">Aucune préférence</string>
     <string name="player_settings_subtitle_language_none_desc">Utiliser la première piste de sous-titres proposée par la vidéo</string>
     <string name="player_settings_auto_enable_subtitles">Activer automatiquement les sous-titres</string>
     <string name="player_settings_auto_enable_subtitles_subtitle">Activer les sous-titres dans votre langue préférée</string>
     <string name="player_settings_video_codec">Codec vidéo par défaut</string>
     <string name="player_settings_video_codec_dialog_title">Codec vidéo par défaut</string>
-    <string name="player_settings_video_codec_dialog_body">Le codec choisi en priorité par Flow. Vous pouvez toujours en sélectionner un autre dans le menu de qualité. H.264 offre la lecture la plus fluide sur la plupart des appareils. AV1 et VP9 consomment moins de données mais demandent plus de ressources.</string>
+    <string name="player_settings_video_codec_dialog_body">Le codec choisi en priorité par MyTube. Vous pouvez toujours en sélectionner un autre dans le menu de qualité. H.264 offre la lecture la plus fluide sur la plupart des appareils. AV1 et VP9 consomment moins de données mais demandent plus de ressources.</string>
     <string name="player_settings_video_codec_auto_desc">Laisser l\'application choisir (privilégie H.264)</string>
     <string name="player_settings_video_codec_fallback">Codec de repli</string>
     <string name="player_settings_video_codec_fallback_auto">Automatique</string>
@@ -2009,7 +2009,7 @@
     <string name="cache_videos_size_title">Taille du cache vidéo</string>
     <string name="cache_songs_size_title">Taille du cache musical</string>
     <string name="cache_artwork_size_title">Taille du cache des pochettes</string>
-    <string name="cache_size_applies_on_restart">S\'applique au prochain démarrage de Flow.</string>
+    <string name="cache_size_applies_on_restart">S\'applique au prochain démarrage de MyTube.</string>
     <string name="cache_size_custom">Personnalisée…</string>
     <string name="cache_size_custom_field">Taille</string>
     <string name="cache_size_custom_range">De 50 Mo à 50 Go</string>
@@ -2018,7 +2018,7 @@
     <string name="cache_size_mb_value">%1$s Mo</string>
     <string name="cache_size_gb_value">%1$s Go</string>
     <string name="buffer_cache_size_link">Taille du cache</string>
-    <string name="buffer_cache_size_link_summary">Volume de vidéos et de musique conservé par Flow sur le disque</string>
+    <string name="buffer_cache_size_link_summary">Volume de vidéos et de musique conservé par MyTube sur le disque</string>
     <string name="btn_back">Retour</string>
     <string name="back">Retour</string>
     <string name="btn_close">Fermer</string>
@@ -2089,7 +2089,7 @@
     <!-- Time Management Screen -->
     <string name="time_management_title">Gestion du temps</string>
     <string name="time_management_subtitle">Suivez et maîtrisez votre temps d\'écran</string>
-    <string name="stats_disclaimer">Basé sur votre historique de lecture dans Flow. L\'utilisation réelle peut différer.</string>
+    <string name="stats_disclaimer">Basé sur votre historique de lecture dans MyTube. L\'utilisation réelle peut différer.</string>
     <string name="tools_to_manage_time">Outils pour gérer votre temps</string>
     <string name="remind_bedtime">Me rappeler l\'heure du coucher</string>
     <string name="start_time">Heure de début</string>
@@ -2213,12 +2213,12 @@
     </plurals>
     <!-- Import Data Screen -->
     <string name="import_data_title">Importer des données</string>
-    <string name="import_flow_backup_success">Sauvegarde Flow importée avec succès</string>
-    <string name="import_flow_backup_failed_template">Échec de l\'importation de la sauvegarde Flow : %1$s</string>
+    <string name="import_flow_backup_success">Sauvegarde MyTube importée avec succès</string>
+    <string name="import_flow_backup_failed_template">Échec de l\'importation de la sauvegarde MyTube : %1$s</string>
     <string name="import_newpipe_failed_template">Échec de l\'importation de la sauvegarde NewPipe : %1$s</string>
     <string name="import_youtube_failed_template">Échec de l\'importation de la sauvegarde YouTube : %1$s</string>
-    <string name="import_flow_backup_item_title">Importer une sauvegarde Flow</string>
-    <string name="import_flow_backup_desc">Restaurez votre historique, vos paramètres et vos abonnements à partir d\'un fichier de sauvegarde Flow.</string>
+    <string name="import_flow_backup_item_title">Importer une sauvegarde MyTube</string>
+    <string name="import_flow_backup_desc">Restaurez votre historique, vos paramètres et vos abonnements à partir d\'un fichier de sauvegarde MyTube.</string>
     <string name="import_from_newpipe">Importer depuis NewPipe</string>
     <string name="import_from_newpipe_desc">Importer les abonnements depuis un fichier d\'exportation NewPipe (JSON).</string>
     <string name="import_from_libretube">Importer depuis LibreTube</string>
@@ -2358,10 +2358,10 @@
     <string name="location_dialog_subtitle">Choisissez l\'emplacement d\'enregistrement des fichiers téléchargés sur votre appareil.</string>
     <string name="location_preset_header">Emplacements prédéfinis</string>
     <string name="location_custom_header">Emplacement personnalisé</string>
-    <string name="location_downloads_label">Téléchargements / Flow</string>
-    <string name="location_movies_label">Films / Flow</string>
+    <string name="location_downloads_label">Téléchargements / MyTube</string>
+    <string name="location_movies_label">Films / MyTube</string>
     <string name="location_internal_app_label">Stockage interne de l\'application</string>
-    <string name="location_internal_app_desc">Privé à Flow. Supprimé lors de la désinstallation.</string>
+    <string name="location_internal_app_desc">Privé à MyTube. Supprimé lors de la désinstallation.</string>
     <string name="location_custom_saf_label">Parcourir…</string>
     <string name="backup_no_file_picker">Ce téléviseur ne dispose pas de sélecteur de fichiers ; les sauvegardes ne peuvent donc pas être enregistrées ni restaurées ici.</string>
     <string name="location_custom_saf_desc">Choisissez un dossier via le sélecteur de fichiers du système</string>
@@ -2381,16 +2381,16 @@
     </plurals>
     <!-- Donations Screen -->
     <string name="support_donations_title">Assistance et dons</string>
-    <string name="support_flow_dev_title">Soutenir le développement de Flow</string>
-    <string name="support_flow_dev_desc">Si Flow vous est utile, vous pouvez soutenir le projet sur Open Collective, Patreon ou en cryptomonnaie ci-dessous. Merci !</string>
-    <string name="support_flow_open_collective">Soutenir Flow sur Open Collective</string>
-    <string name="support_flow_patreon">Soutenir Flow sur Patreon</string>
+    <string name="support_flow_dev_title">Soutenir le développement de MyTube</string>
+    <string name="support_flow_dev_desc">Si MyTube vous est utile, vous pouvez soutenir le projet sur Open Collective, Patreon ou en cryptomonnaie ci-dessous. Merci !</string>
+    <string name="support_flow_open_collective">Soutenir MyTube sur Open Collective</string>
+    <string name="support_flow_patreon">Soutenir MyTube sur Patreon</string>
     <string name="thank_you_support_message">Merci pour votre soutien ! ❤️</string>
     <string name="address_copied_toast">Adresse copiée dans le presse-papiers</string>
     <string name="donation_address_clip_label">Adresse de don</string>
     <!-- One-time support prompt -->
-    <string name="donation_prompt_title">Vous appréciez Flow ?</string>
-    <string name="donation_prompt_message">Flow est gratuit, open source et sans publicité. S\'il a trouvé sa place sur votre téléphone, un petit soutien aide à poursuivre le projet.</string>
+    <string name="donation_prompt_title">Vous appréciez MyTube ?</string>
+    <string name="donation_prompt_message">MyTube est gratuit, open source et sans publicité. S\'il a trouvé sa place sur votre téléphone, un petit soutien aide à poursuivre le projet.</string>
     <string name="donation_method_open_collective" translatable="false">Open Collective</string>
     <string name="donation_method_patreon" translatable="false">Patreon</string>
     <string name="donation_prompt_methods">Open Collective · Patreon · Bitcoin · Ethereum · Solana · USDT · Monero</string>
@@ -2406,13 +2406,13 @@
     <string name="about_reddit_subtitle">r/Flow_Official</string>
     <string name="github_subtitle">Code source et signalements</string>
     <string name="newpipe_extractor_title">NewPipe Extractor</string>
-    <string name="newpipe_extractor_credit">Là où l\'extraction YouTube de Flow a débuté</string>
+    <string name="newpipe_extractor_credit">Là où l\'extraction YouTube de MyTube a débuté</string>
     <string name="about_license">Licence</string>
     <string name="about_notices">Mentions open source</string>
     <string name="about_notices_summary">Listes de mots et code issus d\'autres projets</string>
     <string name="about_license_name">GNU GPL v3</string>
     <string name="about_changelog">Journal des modifications</string>
-    <string name="whats_new_in_flow">Nouveautés de Flow</string>
+    <string name="whats_new_in_flow">Nouveautés de MyTube</string>
     <string name="about_device_info">Informations sur l\'appareil</string>
     <string name="gnu_license_full_title">Licence publique générale GNU</string>
     <string name="loading_ellipsis">Chargement…</string>
@@ -2470,7 +2470,7 @@
     <string name="remove_selected_playlist_text">Elles seront retirées de cette playlist.</string>
     <string name="remove_selected_watch_later_text">Elles seront retirées de À regarder plus tard.</string>
     <!-- Onboarding -->
-    <string name="welcome_to_flow">Bienvenue dans Flow</string>
+    <string name="welcome_to_flow">Bienvenue dans MyTube</string>
     <string name="onboarding_subtitle">Indiquez-nous ce qui vous intéresse</string>
     <string name="onboarding_instructions">Sélectionnez au moins 3 sujets pour personnaliser votre expérience</string>
     <string name="onboarding_interests_title">Qu\'appréciez-vous ?</string>
@@ -2511,7 +2511,7 @@
     <string name="onboarding_step_interests">Centres d\'intérêt</string>
     <string name="onboarding_step_channels">Chaînes</string>
     <string name="onboarding_step_import">Importer</string>
-    <string name="onboarding_import_source_flow">Sauvegarde Flow</string>
+    <string name="onboarding_import_source_flow">Sauvegarde MyTube</string>
     <string name="onboarding_import_source_youtube">YouTube</string>
     <string name="onboarding_import_footnote">Tout ici est facultatif. Les paramètres proposent les mêmes importations.</string>
     <string name="onboarding_import_done">Importé</string>
@@ -2537,7 +2537,7 @@
         <item quantity="many">Choisissez-en encore %d</item>
         <item quantity="other">Choisissez-en encore %d</item>
     </plurals>
-    <string name="onboarding_welcome_title">Personnalisez Flow</string>
+    <string name="onboarding_welcome_title">Personnalisez MyTube</string>
     <string name="onboarding_welcome_subtitle">Des vidéos et de la musique autour de ce que vous aimez. La configuration prend une minute.</string>
     <string name="onboarding_alerts_title">Ne manquez aucune mise en ligne</string>
     <string name="onboarding_alerts_subtitle">Soyez averti lorsque vos chaînes publient du contenu.</string>
@@ -2580,7 +2580,7 @@
     <string name="category_science_nature">Sciences et nature</string>
     <string name="category_news_current_events">Actualités et société</string>
     <!-- Flow Personality Screen -->
-    <string name="flow_control_center">Centre de contrôle Flow</string>
+    <string name="flow_control_center">Centre de contrôle MyTube</string>
     <string name="action_refresh">Actualiser</string>
     <string name="loading_neural_matrix">Chargement de la matrice neuronale…</string>
     <string name="neural_interest_map_subtitle">Votre carte d\'intérêt neuronale</string>
@@ -2595,7 +2595,7 @@
     <string name="persona_initiate_title">L\'Initié</string>
     <string name="persona_initiate_description">Vous débutez à peine. Votre profil est encore en formation.</string>
     <string name="persona_audiophile_title">L\'Audiophile</string>
-    <string name="persona_audiophile_description">Vous utilisez surtout Flow pour la musique. L\'ambiance prime avant tout.</string>
+    <string name="persona_audiophile_description">Vous utilisez surtout MyTube pour la musique. L\'ambiance prime avant tout.</string>
     <string name="persona_livewire_title">L\'Hyperconnecté</string>
     <string name="persona_livewire_description">Vous aimez l\'énergie brute des diffusions en direct et des avant-premières.</string>
     <string name="persona_night_owl_title">Le Noctambule</string>
@@ -2624,7 +2624,7 @@
     <string name="stats_topics">Sujets</string>
     <string name="empty_bubble_cloud_message">Regardez quelques vidéos pour remplir votre nébuleuse d\'intérêts !</string>
     <string name="export_profile_data">Exporter les données du profil</string>
-    <string name="flow_neural_profile_export_subject">Exportation du profil neuronal Flow</string>
+    <string name="flow_neural_profile_export_subject">Exportation du profil neuronal MyTube</string>
     <!-- Music Playlists Screen -->
     <string name="screen_title_music_library">Bibliothèque musicale</string>
     <string name="header_your_collection">Votre collection</string>
@@ -2727,7 +2727,7 @@
     <string name="settings_resume_from_headphones_title">Reprendre depuis le casque ou les écouteurs</string>
     <string name="settings_resume_from_headphones_summary">Appuyer sur Lecture sur le casque ou les écouteurs relance vos derniers morceaux</string>
     <string name="playback_background_restricted_title">L\'activité en arrière-plan est restreinte</string>
-    <string name="playback_background_restricted_subtitle">Votre téléphone risque d\'arrêter Flow lorsque vous le fermez. Appuyez pour autoriser.</string>
+    <string name="playback_background_restricted_subtitle">Votre téléphone risque d\'arrêter MyTube lorsque vous le fermez. Appuyez pour autoriser.</string>
     <string name="settings_music_side_swipes_title">Glissements pour la vitesse et le volume</string>
     <string name="settings_music_side_swipes_summary">Glissez à gauche pour la vitesse, à droite pour le volume</string>
     <string name="settings_music_speed_swipe_title">Glissement de vitesse</string>
@@ -2924,7 +2924,7 @@
     <string name="eq_spatial_high">Élevée</string>
     <string name="eq_edit">Modifier l\'égaliseur</string>
     <string name="eq_system">Égaliseur système</string>
-    <string name="eq_system_desc">S\'ajoute à l\'égaliseur propre à Flow</string>
+    <string name="eq_system_desc">S\'ajoute à l\'égaliseur propre à MyTube</string>
     <string name="eq_graph_description">Courbe de réponse, %1$d bandes. Faites glisser un point pour le modifier.</string>
     <string name="eq_graph_hint">Appuyez sur la courbe pour ajouter une bande</string>
     <string name="eq_name">Nom</string>
@@ -3067,7 +3067,7 @@
     <string name="download_menu_style_compact_desc">Titre modifiable, menus déroulants et nombre de threads</string>
     <string name="download_ask_every_time_title">Demander à chaque fois</string>
     <string name="download_ask_every_time_summary">Lorsqu\'elle est désactivée, Télécharger utilise votre qualité de téléchargement</string>
-    <string name="share_download_with_flow">Télécharger avec Flow</string>
+    <string name="share_download_with_flow">Télécharger avec MyTube</string>
     <string name="share_download_not_a_video">Seules les vidéos peuvent être téléchargées depuis un lien partagé</string>
     <string name="downloads_storage_card_title">Résumé du stockage</string>
     <string name="downloads_storage_card_summary">Afficher l\'espace utilisé et disponible en haut de Téléchargements</string>
@@ -3137,7 +3137,7 @@
     <string name="subtitle_timing_step_template">%1$s s</string>
     <string name="download_subtitle_file">Fichier de sous-titres</string>
     <string name="download_subtitle_file_subtitle">Enregistrer les sous-titres dans votre langue à côté des vidéos téléchargées sans le menu</string>
-    <string name="subtitle_add_file_failed">Flow ne peut pas lire ce fichier comme sous-titres</string>
+    <string name="subtitle_add_file_failed">MyTube ne peut pas lire ce fichier comme sous-titres</string>
     <string name="off">Désactivé</string>
     <string name="on">Activé</string>
     <string name="player_settings">Paramètres du lecteur</string>
@@ -3190,14 +3190,14 @@
     <string name="check_for_updates">Rechercher des mises à jour</string>
     <string name="check_for_updates_subtitle">Appuyez pour vérifier la disponibilité de la dernière version</string>
     <string name="checking_for_updates">Recherche de mises à jour…</string>
-    <string name="flow_is_up_to_date">Flow est à jour !</string>
+    <string name="flow_is_up_to_date">MyTube est à jour !</string>
     <string name="update_check_failed">Impossible de vérifier les mises à jour. Vérifiez votre connexion.</string>
     <!-- Export / Import Flow Engine data (Settings + ImportDataScreen) -->
     <string name="export_engine_data">Exporter le profil du moteur</string>
     <string name="export_engine_data_subtitle">Sauvegarder votre personnalité IA et vos données d\'apprentissage</string>
     <string name="export_engine_success">Profil du moteur exporté avec succès</string>
     <string name="export_engine_failed">Échec de l\'exportation du profil du moteur</string>
-    <string name="import_engine_data">Importer les données du moteur Flow</string>
+    <string name="import_engine_data">Importer les données du moteur MyTube</string>
     <string name="import_engine_data_desc">Restaurer votre profil de personnalité IA depuis un fichier de sauvegarde</string>
     <string name="import_engine_success">Profil du moteur restauré avec succès</string>
     <string name="import_engine_failed">Échec de la restauration du profil du moteur</string>
@@ -3249,14 +3249,14 @@
     <string name="linked_consent_allowed">Autorisé</string>
     <string name="linked_consent_declined">Non autorisé</string>
     <string name="linked_create_title">Créer un groupe</string>
-    <string name="linked_create_body">Démarrez l\'association sur un serveur de synchronisation Flow, dans un dossier WebDAV ou sur ce réseau</string>
+    <string name="linked_create_body">Démarrez l\'association sur un serveur de synchronisation MyTube, dans un dossier WebDAV ou sur ce réseau</string>
     <string name="linked_where_title">Où vos appareils doivent-ils se synchroniser ?</string>
     <string name="linked_restore_where_title">Où se trouve le groupe ?</string>
-    <string name="linked_where_server">Un serveur de synchronisation Flow</string>
+    <string name="linked_where_server">Un serveur de synchronisation MyTube</string>
     <string name="linked_where_server_body">Votre propre serveur : mises à jour en direct et synchronisation la plus rapide. Nécessite son adresse et le jeton d\'administration</string>
     <string name="linked_where_webdav">Un dossier WebDAV</string>
     <string name="linked_where_webdav_body">Nextcloud ou un autre serveur WebDAV. Nécessite l\'adresse du dossier, le nom d\'utilisateur et le mot de passe</string>
-    <string name="linked_webdav_body">Utilisez un dossier vide réservé à Flow. Les identifiants sont conservés uniquement dans le stockage sécurisé de cet appareil et transmis aux appareils que vous associez.</string>
+    <string name="linked_webdav_body">Utilisez un dossier vide réservé à MyTube. Les identifiants sont conservés uniquement dans le stockage sécurisé de cet appareil et transmis aux appareils que vous associez.</string>
     <string name="linked_webdav_url">Adresse du dossier</string>
     <string name="linked_webdav_url_hint">https://cloud.example.org/remote.php/dav/files/you/flow-sync/</string>
     <string name="linked_webdav_user">Nom d\'utilisateur</string>
@@ -3330,7 +3330,7 @@
     <string name="linked_recovery_notice_not_mine">que ce n\'était pas vous</string>
     <string name="linked_recovery_due_title">Créez de nouveaux mots de récupération</string>
     <string name="linked_recovery_due_body">L\'appareil qui a défini votre clé de récupération a quitté le groupe. Tant que vous ne créez pas de nouveaux mots sur l\'un de vos appareils, celui-ci reçoit les modifications mais n\'en envoie aucune.</string>
-    <string name="linked_error_restore_unfinished">La restauration n\'est pas encore terminée. Flow la finalisera lors de la prochaine synchronisation.</string>
+    <string name="linked_error_restore_unfinished">La restauration n\'est pas encore terminée. MyTube la finalisera lors de la prochaine synchronisation.</string>
     <string name="linked_error_recovery_due">Créez d\'abord de nouveaux mots de récupération. L\'appareil qui les a définis a quitté le groupe.</string>
     <string name="linked_leave_stops_others">Cet appareil a défini vos mots de récupération actuels ; vos autres appareils cesseront donc d\'envoyer des modifications tant que vous n\'en aurez pas créé de nouveaux sur l\'un d\'eux.</string>
     <string name="linked_remove_also">%1$s a ajouté ces appareils. Cochez ceux que vous ne reconnaissez pas pour les supprimer également.</string>
@@ -3352,7 +3352,7 @@
     <string name="linked_intro_title">Gardez vos appareils synchronisés</string>
     <string name="linked_intro_body">L\'historique, les playlists, les mentions J\'aime et les paramètres restent identiques sur votre téléphone, votre téléviseur et votre ordinateur. Chiffrement de bout en bout.</string>
     <string name="linked_other_ways">Autres méthodes d\'accès</string>
-    <string name="linked_store_server">Serveur de synchronisation Flow</string>
+    <string name="linked_store_server">Serveur de synchronisation MyTube</string>
     <string name="linked_store_webdav">Dossier WebDAV</string>
     <string name="linked_store_lan">Ce réseau</string>
     <string name="linked_synced_at">Synchronisé %1$s</string>
@@ -3388,7 +3388,7 @@
     <string name="linked_replace_words">Remplacer les mots de récupération</string>
     <string name="linked_replace_words_hint">Obtenir de nouveaux mots si les anciens ont été perdus ou vus par quelqu\'un d\'autre</string>
     <string name="linked_replace_words_title">Remplacer vos mots de récupération ?</string>
-    <string name="linked_replace_words_body">Flow génère de nouveaux mots de récupération et de nouvelles clés de chiffrement pour vos appareils. Les anciens mots cessent de fonctionner : ils ne peuvent plus restaurer ce groupe ni lire ce qui est synchronisé à partir de maintenant. Notez les nouveaux mots lorsqu\'ils s\'affichent.</string>
+    <string name="linked_replace_words_body">MyTube génère de nouveaux mots de récupération et de nouvelles clés de chiffrement pour vos appareils. Les anciens mots cessent de fonctionner : ils ne peuvent plus restaurer ce groupe ni lire ce qui est synchronisé à partir de maintenant. Notez les nouveaux mots lorsqu\'ils s\'affichent.</string>
     <string name="linked_replace">Remplacer</string>
     <string name="linked_words_title">Notez vos mots de récupération</string>
     <string name="linked_words_body">Ils constituent le seul moyen de revenir si vous perdez tous vos appareils. Ils ne s\'affichent qu\'une seule fois ; conservez-les en lieu sûr et hors ligne.</string>
@@ -3465,7 +3465,7 @@
     <string name="linked_profile_add_body">Un nouveau profil sur cet appareil se synchronise avec celui-ci.</string>
     <string name="linked_profile_add">Ajouter</string>
     <string name="linked_profile_limit">Cet appareil compte déjà %1$d profils.</string>
-    <string name="linked_profile_switch_body">Seul le profil actif peut lancer la synchronisation ; Flow redémarre donc d\'abord dessus. Activez ensuite la synchronisation à cet endroit.</string>
+    <string name="linked_profile_switch_body">Seul le profil actif peut lancer la synchronisation ; MyTube redémarre donc d\'abord dessus. Activez ensuite la synchronisation à cet endroit.</string>
     <string name="linked_profile_switch">Basculer pour synchroniser</string>
     <string name="sync_default_only_title">Passez sur %1$s pour synchroniser</string>
     <string name="sync_devices_summary">Gardez votre bibliothèque, votre historique et votre profil synchronisés sur vos appareils, avec chiffrement de bout en bout</string>
@@ -3536,12 +3536,12 @@
     <string name="sync_error_peer_also_receive">L\'autre appareil est également réglé sur Recevoir. Passez-le sur Envoyer, puis réessayez.</string>
     <string name="sync_error_qr_expired">Ce code a expiré. Demandez à l\'autre appareil d\'en générer un nouveau. Si les codes expirent aussitôt, vérifiez que la date et l\'heure sont correctes sur les deux appareils.</string>
     <string name="sync_error_qr_wrong_version">Version de l\'application incompatible sur l\'autre appareil.</string>
-    <string name="sync_error_qr_not_flow">Cela ne semble pas être des données de connexion Flow valides.</string>
+    <string name="sync_error_qr_not_flow">Cela ne semble pas être des données de connexion MyTube valides.</string>
     <string name="sync_error_qr_bad_address">Il manque une adresse réseau valide dans les données de connexion.</string>
-    <string name="sync_error_qr_not_local">Ce code pointe en dehors de votre réseau local ; Flow ne s\'y connectera donc pas. Utilisez uniquement les codes affichés par vos propres appareils.</string>
+    <string name="sync_error_qr_not_local">Ce code pointe en dehors de votre réseau local ; MyTube ne s\'y connectera donc pas. Utilisez uniquement les codes affichés par vos propres appareils.</string>
     <string name="sync_error_no_peer">Aucun appareil ne s\'est connecté avant l\'expiration du code. Vérifiez que les deux appareils sont sur le même réseau Wi-Fi, puis réessayez.</string>
     <string name="sync_error_unreachable">Impossible de joindre l\'autre appareil. Vérifiez que les deux appareils sont sur le même réseau Wi-Fi et qu\'aucun VPN ou pare-feu ne bloque la connexion.</string>
-    <string name="sync_error_timeout">L\'autre appareil ne répond plus. Gardez Flow ouvert sur les deux appareils et réessayez.</string>
+    <string name="sync_error_timeout">L\'autre appareil ne répond plus. Gardez MyTube ouvert sur les deux appareils et réessayez.</string>
     <string name="sync_error_peer_closed">L\'autre appareil a fermé la connexion. Vérifiez s\'il affiche un message, puis réessayez.</string>
     <string name="sync_error_corrupted">Les données ont été altérées en cours de route. Réessayez.</string>
     <string name="sync_error_apply_failed">Les données sont bien arrivées mais n\'ont pas pu être enregistrées. Rien n\'a été modifié sur cet appareil.</string>
@@ -3549,7 +3549,7 @@
     <string name="sync_error_code_not_confirmed">Les codes de vérification n\'ont pas été confirmés ; rien n\'a été transféré.</string>
     <string name="sync_error_code_rejected">L\'autre appareil n\'a pas confirmé le code de vérification ; rien n\'a été transféré.</string>
     <string name="sync_error_declined">La fusion a été refusée. Rien n\'a été transféré.</string>
-    <string name="sync_error_protocol">Les deux appareils n\'ont pas pu s\'accorder sur les étapes de synchronisation. Mettez à jour Flow sur les deux appareils et réessayez.</string>
+    <string name="sync_error_protocol">Les deux appareils n\'ont pas pu s\'accorder sur les étapes de synchronisation. Mettez à jour MyTube sur les deux appareils et réessayez.</string>
     <string name="sync_error_peer">L\'autre appareil a signalé un problème : %1$s</string>
     <string name="sync_step_title_send">Envoyer</string>
     <string name="sync_step_title_receive">Recevoir</string>
@@ -3574,8 +3574,8 @@
     <string name="sync_collection_likes_body">Vidéos et musiques aimées ou non aimées.</string>
     <string name="sync_collection_subscriptions_body">Les chaînes que vous suivez.</string>
     <string name="sync_collection_settings_body">Préférences de lecture, d\'apparence et de téléchargement.</string>
-    <string name="sync_collection_recommendation_profile_body">Ce que Flow a appris de vos visionnages.</string>
-    <string name="sync_collection_music_profile_body">Ce que Flow a appris de vos écoutes.</string>
+    <string name="sync_collection_recommendation_profile_body">Ce que MyTube a appris de vos visionnages.</string>
+    <string name="sync_collection_music_profile_body">Ce que MyTube a appris de vos écoutes.</string>
     <string name="sync_waiting_for_peer">En attente de la connexion de l\'autre appareil…</string>
     <string name="sync_cancel_session">Annuler la synchronisation</string>
     <string name="sync_expires_label">Expiration du QR code</string>
@@ -3664,7 +3664,7 @@
     <string name="error_not_available">Vidéo indisponible</string>
     <string name="error_not_available_hint">Cette vidéo a peut-être été supprimée, passée en mode privé ou retirée par YouTube.</string>
     <string name="error_not_supported">Type de contenu non pris en charge</string>
-    <string name="error_not_supported_hint">Ce format ou ce type de contenu ne peut pas être lu dans Flow.</string>
+    <string name="error_not_supported_hint">Ce format ou ce type de contenu ne peut pas être lu dans MyTube.</string>
     <string name="error_no_internet">Aucune connexion Internet</string>
     <string name="error_no_internet_hint">Vérifiez votre connexion Wi-Fi ou vos données mobiles et réessayez.</string>
     <string name="error_timeout">Délai de connexion dépassé</string>
@@ -3682,7 +3682,7 @@
     <string name="error_playback_failed">Échec de la lecture</string>
     <string name="error_playback_failed_hint">Une erreur inattendue du lecteur s\'est produite. Veuillez réessayer.</string>
     <string name="error_extraction_failed">Échec de l\'analyse des données de la vidéo</string>
-    <string name="error_extraction_failed_hint">YouTube a peut-être mis à jour son format. Flow sera bientôt mis à jour ; veuillez réessayer plus tard.</string>
+    <string name="error_extraction_failed_hint">YouTube a peut-être mis à jour son format. MyTube sera bientôt mis à jour ; veuillez réessayer plus tard.</string>
     <string name="error_generic">Échec du chargement de la vidéo</string>
     <string name="error_generic_hint">Une erreur inconnue s\'est produite. Veuillez réessayer.</string>
     <string name="music_playback_warning_forbidden">L\'accès au flux musical a été refusé. YouTube limite peut-être cette adresse IP ; essayez de recharger ou de changer de réseau ou de VPN.</string>
@@ -3740,7 +3740,7 @@
     <string name="settings_item_diagnostics">Diagnostics</string>
     <string name="settings_item_diagnostics_subtitle">Afficher les journaux d\'erreurs et les rapports de plantage</string>
     <string name="diagnostics_title">Diagnostics</string>
-    <string name="diagnostics_report_subject">Rapport de diagnostic Flow</string>
+    <string name="diagnostics_report_subject">Rapport de diagnostic MyTube</string>
     <string name="diagnostics_tab_session">Journaux de session</string>
     <string name="diagnostics_tab_crashes">Rapports de plantage</string>
     <string name="diagnostics_copy">Copier le rapport</string>
@@ -3750,7 +3750,7 @@
     <string name="diagnostics_clear_confirm_body">Tous les rapports de plantage enregistrés seront supprimés. Cette action est irréversible.</string>
     <string name="diagnostics_reset_session">Réinitialiser la session YouTube</string>
     <string name="diagnostics_reset_session_confirm_title">Réinitialiser la session YouTube ?</string>
-    <string name="diagnostics_reset_session_confirm_body">Flow créera une nouvelle identité de lecture. Essayez cette option si les vidéos s\'arrêtent au bout d\'une minute ou ne se lancent pas.\n\nLa lecture peut être instable pendant une minute ou deux. Vos données enregistrées ne sont pas affectées.</string>
+    <string name="diagnostics_reset_session_confirm_body">MyTube créera une nouvelle identité de lecture. Essayez cette option si les vidéos s\'arrêtent au bout d\'une minute ou ne se lancent pas.\n\nLa lecture peut être instable pendant une minute ou deux. Vos données enregistrées ne sont pas affectées.</string>
     <string name="diagnostics_reset_session_done">Session YouTube réinitialisée. Rouvrez la vidéo pour réessayer.</string>
     <string name="diagnostics_profiles_section">Profils (débogage)</string>
     <string name="diagnostics_profiles_footer">Versions de débogage uniquement. Le changement redémarre l\'application.</string>
@@ -3819,7 +3819,7 @@
     <string name="profiles_copy_subscriptions">Abonnements</string>
     <string name="profiles_copy_subscriptions_summary">Chaînes et groupes de chaînes</string>
     <string name="profiles_copy_recommendations">Recommandations</string>
-    <string name="profiles_copy_recommendations_summary">Ce que Flow a appris de vos préférences</string>
+    <string name="profiles_copy_recommendations_summary">Ce que MyTube a appris de vos préférences</string>
     <string name="profiles_create_and_switch">Créer et activer</string>
     <string name="profiles_create">Créer un profil</string>
     <string name="profiles_save">Enregistrer</string>
@@ -4003,9 +4003,9 @@
     <string name="speed_normal">Normale</string>
     <!-- Export / delete watch history (#507) -->
     <string name="export_watch_history_title">Historique de lecture</string>
-    <string name="export_watch_history_desc">Exporter au format JSON YouTube-history (importable dans LibreTube et Flow)</string>
+    <string name="export_watch_history_desc">Exporter au format JSON YouTube-history (importable dans LibreTube et MyTube)</string>
     <string name="export_playlists_title">Playlists</string>
-    <string name="export_playlists_desc">Vos playlists, À regarder plus tard, mentions J\'aime et Shorts enregistrés dans un seul fichier importable dans Flow</string>
+    <string name="export_playlists_desc">Vos playlists, À regarder plus tard, mentions J\'aime et Shorts enregistrés dans un seul fichier importable dans MyTube</string>
     <string name="history_export_failed">Échec de l\'exportation de l\'historique de lecture</string>
     <string name="history_delete_shorts">Supprimer les Shorts de l\'historique</string>
     <string name="history_delete_shorts_title">Supprimer les Shorts ?</string>
@@ -4019,7 +4019,7 @@
     <string name="no_match_found">Aucune correspondance trouvée</string>
     <string name="recognition_error">Échec de la reconnaissance</string>
     <string name="try_again">Réessayer</string>
-    <string name="search_in_flow">Rechercher dans Flow</string>
+    <string name="search_in_flow">Rechercher dans MyTube</string>
     <string name="recognition_search_history">Rechercher dans les morceaux reconnus</string>
     <string name="recognition_history_empty">Les morceaux reconnus s\'afficheront ici</string>
     <string name="recognition_clear_history">Effacer l\'historique ?</string>
@@ -4052,15 +4052,15 @@
     <string name="discord_presence_account">Compte Discord</string>
     <string name="discord_presence_privacy_section">Confidentialité et risque lié au compte</string>
     <string name="discord_presence_privacy_title">Confidentialité</string>
-    <string name="discord_presence_privacy_body">Flow partage le titre, le créateur, la pochette et la progression de ce que vous lisez. Désactivé par défaut. Votre jeton Discord est chiffré et n\'est jamais journalisé.</string>
+    <string name="discord_presence_privacy_body">MyTube partage le titre, le créateur, la pochette et la progression de ce que vous lisez. Désactivé par défaut. Votre jeton Discord est chiffré et n\'est jamais journalisé.</string>
     <string name="discord_presence_gateway_warning">Cette méthode se connecte avec votre jeton Discord au lieu d\'une connexion officielle. Elle enfreint les Conditions d\'utilisation de Discord et peut entraîner une limitation ou un bannissement de votre compte.</string>
     <string name="discord_presence_risk_dialog_title">Accepter le risque pour le compte Discord ?</string>
-    <string name="discord_presence_risk_dialog_body">La connexion transmet votre jeton Discord à Flow. Il reste chiffré sur cet appareil et n\'est envoyé qu\'à Discord. Cette méthode enfreint les Conditions d\'utilisation de Discord ; votre compte pourrait donc être limité ou banni.</string>
+    <string name="discord_presence_risk_dialog_body">La connexion transmet votre jeton Discord à MyTube. Il reste chiffré sur cet appareil et n\'est envoyé qu\'à Discord. Cette méthode enfreint les Conditions d\'utilisation de Discord ; votre compte pourrait donc être limité ou banni.</string>
     <string name="discord_presence_risk_accept">Je comprends, connecter</string>
     <string name="discord_error_not_initialized">Discord Rich Presence n\'a pas été initialisé.</string>
     <string name="discord_error_enable_before_connect">Activez Discord Rich Presence avant de connecter un compte.</string>
     <string name="discord_error_unavailable">Discord Rich Presence est indisponible dans cette version.</string>
-    <string name="discord_error_open_flow">Ouvrez Flow avant de connecter Discord.</string>
+    <string name="discord_error_open_flow">Ouvrez MyTube avant de connecter Discord.</string>
     <string name="discord_error_connection_in_progress">Une connexion Discord est déjà en cours.</string>
     <string name="discord_error_login_timeout">Délai de connexion à Discord dépassé.</string>
     <string name="discord_error_login_cancelled">La connexion à Discord a été annulée.</string>
@@ -4074,7 +4074,7 @@
     <string name="discord_error_heartbeat_unacknowledged">Le battement de cœur (heartbeat) du Discord Gateway n\'a pas été confirmé.</string>
     <string name="discord_error_heartbeat_failed">Échec du battement de cœur (heartbeat) du Discord Gateway.</string>
     <string name="discord_account_fallback">Utilisateur Discord</string>
-    <string name="discord_presence_playing_fallback">Lecture dans Flow</string>
+    <string name="discord_presence_playing_fallback">Lecture dans MyTube</string>
     <string name="discord_presence_by_creator">par %1$s</string>
     <!-- Android TV -->
     <string name="settings_item_interface_mode">Mode d\'interface</string>
@@ -4088,7 +4088,7 @@
     <string name="interface_mode_tv_summary">Toujours utiliser l\'interface téléviseur adaptée à la télécommande</string>
     <string name="tv_player_queue">File d\'attente</string>
     <string name="tv_remote_guide_title">Guide de la télécommande et du pavé directionnel</string>
-    <string name="tv_remote_guide_subtitle">Aide-mémoire rapide pour naviguer dans Flow depuis votre canapé</string>
+    <string name="tv_remote_guide_subtitle">Aide-mémoire rapide pour naviguer dans MyTube depuis votre canapé</string>
     <string name="tv_guide_navigation_title">Navigation</string>
     <string name="tv_guide_search_title">Recherche et exploration</string>
     <string name="tv_guide_playback_title">Lecture</string>
@@ -4124,9 +4124,9 @@
     <string name="tv_rail_playing_on_description">Lecture sur %1$s : %2$s</string>
     <!-- Home-screen widgets -->
     <string name="widget_now_playing_label">En lecture</string>
-    <string name="widget_now_playing_description">Contrôler la musique en cours de lecture dans Flow</string>
+    <string name="widget_now_playing_description">Contrôler la musique en cours de lecture dans MyTube</string>
     <string name="widget_quick_actions_label">Actions rapides</string>
-    <string name="widget_quick_actions_description">Rechercher dans Flow et accéder aux téléchargements, à l\'historique ou à la reconnaissance</string>
+    <string name="widget_quick_actions_description">Rechercher dans MyTube et accéder aux téléchargements, à l\'historique ou à la reconnaissance</string>
     <string name="widget_recognize_label">Reconnaître la musique</string>
     <string name="widget_recognize_description">Identifier le morceau diffusé autour de vous d\'un simple appui</string>
     <string name="widget_turntable_label">Platine vinyle</string>
@@ -4192,7 +4192,7 @@
     <string name="widget_week_title">7 derniers jours</string>
     <string name="widget_week_top_artist">Artiste le plus écouté ce mois-ci</string>
     <string name="settings_widgets_title">Widgets</string>
-    <string name="settings_widgets_summary">Placer Flow sur votre écran d\'accueil</string>
+    <string name="settings_widgets_summary">Placer MyTube sur votre écran d\'accueil</string>
     <string name="settings_widgets_add_header">Ajouter à l\'écran d\'accueil</string>
     <string name="settings_widgets_footer">Touchez-en un pour le placer, ou appuyez longuement sur votre écran d\'accueil.</string>
     <string name="settings_widgets_unsupported">Votre lanceur d\'applications ne peut pas ajouter de widgets pour les applications. Appuyez longuement sur votre écran d\'accueil pour en ajouter un.</string>
@@ -4209,7 +4209,7 @@
     <string name="ui_navigate">Naviguer</string>
     <string name="ui_options">Options</string>
     <string name="ui_selected">Sélectionné</string>
-    <string name="ui_flow_logo">Logo Flow</string>
+    <string name="ui_flow_logo">Logo MyTube</string>
     <string name="ui_list_view">Affichage en liste</string>
     <string name="ui_grid_view">Affichage en grille</string>
     <string name="ui_back">Retour</string>
@@ -4232,7 +4232,7 @@
     <string name="ui_no_crash_logs">Aucun journal de plantage</string>
     <string name="ui_copy_log">Copier le journal</string>
     <string name="ui_clear_and_continue">Effacer et continuer</string>
-    <string name="crash_title">Flow s\'est fermé de façon inattendue</string>
+    <string name="crash_title">MyTube s\'est fermé de façon inattendue</string>
     <string name="crash_subtitle">Ce rapport reste sur votre appareil jusqu\'à ce que vous le partagiez.</string>
     <string name="crash_summary_error">Erreur</string>
     <string name="crash_summary_message">Message</string>
@@ -4245,7 +4245,7 @@
     <string name="crash_report">Rapport</string>
     <string name="crash_continue">Continuer</string>
     <string name="crash_report_copied">Rapport complet copié. Collez-le dans le champ Journaux.</string>
-    <string name="ui_crashed_last_session">Flow a planté lors de la session précédente</string>
+    <string name="ui_crashed_last_session">MyTube a planté lors de la session précédente</string>
     <string name="ui_copy_log_description">Copiez le journal ci-dessous et collez-le dans un ticket GitHub afin qu\'il puisse être corrigé.</string>
     <string name="ui_search_settings">Rechercher dans les paramètres…</string>
     <string name="ui_custom_interest_title">Ajouter un centre d\'intérêt personnalisé</string>
@@ -4253,7 +4253,7 @@
     <string name="ui_custom_interest_hint">Centre d\'intérêt personnalisé (ex. : jazz, astrophysique)</string>
     <string name="ui_add_interest">Ajouter un centre d\'intérêt</string>
     <string name="ui_version">Version %1$s</string>
-    <string name="update_download_prompt">Une nouvelle version de Flow est disponible (%1$s). Télécharger le dernier fichier APK ?</string>
+    <string name="update_download_prompt">Une nouvelle version de MyTube est disponible (%1$s). Télécharger le dernier fichier APK ?</string>
     <string name="ui_instrumental">I N S T R U M E N T A L</string>
     <string name="ui_playlist_empty">La playlist est vide</string>
     <plurals name="ui_downloading_videos">
@@ -4327,7 +4327,7 @@
     <string name="notification_downloading">Téléchargement : %1$s</string>
     <string name="notification_download_complete">Téléchargement terminé</string>
     <string name="notification_download_failed">Échec du téléchargement</string>
-    <string name="notification_channel_downloads_name">Téléchargements Flow</string>
+    <string name="notification_channel_downloads_name">Téléchargements MyTube</string>
     <!-- Download notification subtitle while paused; %1$s is the reason or a hint -->
     <string name="notification_download_paused">En pause — %1$s</string>
     <string name="notification_download_paused_hint">appuyez pour reprendre</string>
@@ -4356,10 +4356,10 @@
     </plurals>
     <string name="notification_update_available">Mise à jour disponible : %1$s</string>
     <string name="notification_tap_to_update">Appuyez pour mettre à jour vers la dernière version.</string>
-    <string name="update_downloading_notification">Téléchargement de Flow %1$s</string>
-    <string name="update_ready_notification">Flow %1$s est prêt</string>
+    <string name="update_downloading_notification">Téléchargement de MyTube %1$s</string>
+    <string name="update_ready_notification">MyTube %1$s est prêt</string>
     <string name="update_ready_notification_text">Vérifié. Appuyez pour installer.</string>
-    <string name="update_title">Flow %1$s est disponible</string>
+    <string name="update_title">MyTube %1$s est disponible</string>
     <string name="update_version_change">%1$s → %2$s</string>
     <string name="update_not_now">Plus tard</string>
     <string name="update_skip_version">Ignorer cette version</string>
@@ -4375,11 +4375,11 @@
     <string name="update_action_allow">Autoriser l\'installation</string>
     <string name="update_action_install">Installer la mise à jour</string>
     <string name="update_action_installing">Installation</string>
-    <string name="update_permission_notice">Autorisez Flow à installer les mises à jour. Android ne le demande qu\'une seule fois.</string>
+    <string name="update_permission_notice">Autorisez MyTube à installer les mises à jour. Android ne le demande qu\'une seule fois.</string>
     <string name="update_failed_network">Le téléchargement s\'est arrêté. Vérifiez votre connexion et réessayez.</string>
     <string name="update_failed_storage">L\'espace disponible est insuffisant pour la mise à jour.</string>
     <string name="update_failed_checksum">Le fichier ne correspondait pas à la version publiée et a donc été supprimé. Réessayez.</string>
-    <string name="update_failed_package">Le fichier ne correspondait pas à une mise à jour de Flow et a donc été supprimé.</string>
+    <string name="update_failed_package">Le fichier ne correspondait pas à une mise à jour de MyTube et a donc été supprimé.</string>
     <string name="update_failed_install">Android n\'a pas pu installer la mise à jour. Réessayez.</string>
     <string name="notification_watch_later_reminder">Rappel À regarder plus tard</string>
     <string name="notification_video_live">La vidéo est en direct</string>
@@ -4401,7 +4401,7 @@
     <string name="notification_channel_reminders">Rappels</string>
     <string name="notification_channel_updates">Mises à jour de l\'application</string>
     <string name="notification_channel_new_version">Nouvelles versions</string>
-    <string name="notification_channel_new_version_description">Vous informe de la sortie d\'une nouvelle version de Flow</string>
+    <string name="notification_channel_new_version_description">Vous informe de la sortie d\'une nouvelle version de MyTube</string>
     <string name="notification_channel_imports">Importation de données</string>
     <!-- Localization follow-up: errors and import screens (#738) -->
     <string name="error_no_internet_found">Aucune connexion Internet détectée</string>
@@ -4458,7 +4458,7 @@
         <item quantity="other">%1$d fichiers masqués</item>
     </plurals>
     <string name="local_manage">Gérer</string>
-    <string name="local_partial_access_title">Flow ne peut voir que les vidéos sélectionnées</string>
+    <string name="local_partial_access_title">MyTube ne peut voir que les vidéos sélectionnées</string>
     <string name="local_partial_access_body">Autorisez l\'accès à toutes les vidéos pour voir le reste.</string>
     <string name="local_open_settings">Ouvrir les paramètres</string>
     <string name="local_permission_denied_body">Autorisez l\'accès aux vidéos et à la musique dans les paramètres de l\'application pour les afficher ici.</string>
@@ -4526,7 +4526,7 @@
     <string name="downloads_sort_largest">Plus volumineux</string>
     <string name="downloads_sort_title">Titre</string>
     <string name="downloads_sort_channel">Chaîne</string>
-    <string name="downloads_storage_used">%1$s dans Flow</string>
+    <string name="downloads_storage_used">%1$s dans MyTube</string>
     <string name="downloads_storage_free">%1$s libres</string>
     <string name="downloads_storage_videos">Vidéos %1$s</string>
     <string name="downloads_storage_music">Musique %1$s</string>
@@ -4586,9 +4586,9 @@
     <string name="download_failed_audio_length">Impossible d\'obtenir la taille du contenu audio</string>
     <string name="download_workers_failed">Un ou plusieurs processus de téléchargement ont échoué</string>
     <string name="download_block_failed">Échec du bloc %1$s : %2$s</string>
-    <string name="import_migrate_description">Migrez facilement vos abonnements et votre historique vers Flow depuis d\'autres plateformes.</string>
+    <string name="import_migrate_description">Migrez facilement vos abonnements et votre historique vers MyTube depuis d\'autres plateformes.</string>
     <string name="import_backup_restore">Sauvegarde et restauration</string>
-    <string name="import_manage_backups">Gérer vos sauvegardes Flow</string>
+    <string name="import_manage_backups">Gérer vos sauvegardes MyTube</string>
     <string name="import_external_services">Services externes</string>
     <string name="import_other_youtube_clients">Importer depuis d\'autres clients YouTube</string>
     <string name="imported_successfully">%1$s importé avec succès</string>
@@ -4685,7 +4685,7 @@
     <string name="settings_about_summary">Version, licence et liens</string>
     <string name="settings_theme_summary">Palette et style clair ou sombre</string>
     <string name="settings_font_title">Police</string>
-    <string name="settings_font_summary">La police de caractères utilisée dans Flow</string>
+    <string name="settings_font_summary">La police de caractères utilisée dans MyTube</string>
     <string name="settings_keywords_font">police, texte, lettres, ttf, otf</string>
     <string name="font_system_default">Par défaut du système</string>
     <string name="font_condensed">Condensée</string>
@@ -4796,7 +4796,7 @@
     <string name="translation_server_title">Serveur de traduction</string>
     <string name="settings_translation_server_summary">Non défini</string>
     <string name="translation_server_value">%1$s · %2$s</string>
-    <string name="translation_server_dialog_body">Flow envoie le texte à traduire à ce serveur. Flow ne dispose pas de son propre serveur.</string>
+    <string name="translation_server_dialog_body">MyTube envoie le texte à traduire à ce serveur. MyTube ne dispose pas de son propre serveur.</string>
     <string name="translation_server_libretranslate">LibreTranslate</string>
     <string name="translation_server_lingva">Lingva</string>
     <string name="translation_server_url_hint">Adresse du serveur</string>
@@ -4864,7 +4864,7 @@
     <string name="crossfade_chart_outgoing">Morceau actuel</string>
     <string name="crossfade_chart_incoming">Morceau suivant</string>
     <string name="crossfade_pause">Mettre le fondu enchaîné en pause</string>
-    <string name="crossfade_pause_desc">Jusqu\'au redémarrage de Flow</string>
+    <string name="crossfade_pause_desc">Jusqu\'au redémarrage de MyTube</string>
     <string name="crossfade_resume">Reprendre le fondu enchaîné</string>
     <string name="settings_quality_tab_video">Vidéo</string>
     <string name="settings_quality_tab_shorts">Shorts</string>
@@ -4905,14 +4905,14 @@
     <string name="settings_section_sharing">Partage</string>
     <string name="settings_section_links">Liens</string>
     <string name="settings_section_channels">Chaînes</string>
-    <string name="content_settings_open_links_title">Ouvrir les liens YouTube dans Flow</string>
+    <string name="content_settings_open_links_title">Ouvrir les liens YouTube dans MyTube</string>
     <string name="content_settings_open_links_subtitle">Choisir les liens qui s\'ouvrent ici</string>
     <string name="content_settings_open_links_all">Activé pour toutes les adresses YouTube</string>
     <string name="content_settings_open_links_some">Activé pour %1$d adresse(s) sur %2$d</string>
     <string name="content_settings_open_links_off">Désactivé. Les liens s\'ouvrent dans une autre application</string>
     <string name="content_settings_open_links_system_asks">Android demande quelle application utiliser</string>
     <string name="content_settings_shared_links_title">Liens partagés</string>
-    <string name="content_settings_shared_links_subtitle">Action effectuée lorsqu\'une vidéo est partagée vers Flow</string>
+    <string name="content_settings_shared_links_subtitle">Action effectuée lorsqu\'une vidéo est partagée vers MyTube</string>
     <string name="content_settings_search_keyboard_title">Afficher le clavier à l\'ouverture de la recherche</string>
     <string name="content_settings_search_keyboard_subtitle">Activer le champ de recherche dès l\'ouverture de la recherche</string>
     <string name="content_settings_explore_start_title">Ouvrir Explorer sur</string>
@@ -4954,7 +4954,7 @@
     <string name="settings_backup_tab_auto">Automatique</string>
     <string name="settings_backup_full">Sauvegarde complète</string>
     <string name="settings_backup_individual">Exportations individuelles</string>
-    <string name="settings_backup_restore_flow">Restaurer depuis Flow</string>
+    <string name="settings_backup_restore_flow">Restaurer depuis MyTube</string>
     <string name="settings_backup_source_youtube">YouTube et Google Takeout</string>
     <string name="settings_backup_source_newpipe">NewPipe</string>
     <string name="settings_backup_source_libretube">LibreTube</string>
@@ -4976,7 +4976,7 @@
     <string name="settings_storage_access_summary">Permet également à Médias locaux d\'afficher les fichiers enregistrés par d\'autres applications</string>
     <string name="settings_storage_usage">%1$s libres sur %2$s</string>
     <string name="settings_location_default">Par défaut</string>
-    <string name="settings_music_folder_label">Musique / Flow</string>
+    <string name="settings_music_folder_label">Musique / MyTube</string>
     <string name="settings_keywords_downloads">enregistrer hors ligne, dossier, stockage, carte sd</string>
     <string name="settings_keywords_cache">taille du cache, limite du cache, cache multimédia, stockage, espace disque</string>
     <string name="settings_section_notification_types">Me notifier pour</string>
@@ -4987,12 +4987,12 @@
     <string name="settings_keywords_stream_client">client de flux, client lecteur, visionos, web, tv, android vr, mise en mémoire tampon, lecture</string>
     <string name="settings_section_stream_client">Flux vidéo</string>
     <string name="settings_stream_client">Client de flux</string>
-    <string name="settings_stream_client_footer">Si ce client échoue, Flow essaie les autres dans son ordre habituel</string>
-    <string name="settings_stream_client_dialog_body">Flow sollicite ce client en premier pour les vidéos. Les Shorts, la musique et les téléchargements ignorent les clients web, qu\'ils ne peuvent pas lire.</string>
+    <string name="settings_stream_client_footer">Si ce client échoue, MyTube essaie les autres dans son ordre habituel</string>
+    <string name="settings_stream_client_dialog_body">MyTube sollicite ce client en premier pour les vidéos. Les Shorts, la musique et les téléchargements ignorent les clients web, qu\'ils ne peuvent pas lire.</string>
     <string name="stream_client_automatic">Automatique</string>
-    <string name="stream_client_automatic_desc">Ordre propre à Flow, adapté à la majorité des utilisateurs</string>
+    <string name="stream_client_automatic_desc">Ordre propre à MyTube, adapté à la majorité des utilisateurs</string>
     <string name="stream_client_visionos">visionOS</string>
-    <string name="stream_client_visionos_desc">Le client déjà sollicité en premier par Flow</string>
+    <string name="stream_client_visionos_desc">Le client déjà sollicité en premier par MyTube</string>
     <string name="stream_client_visionos_experimental">visionOS expérimental</string>
     <string name="stream_client_visionos_experimental_desc">Une version visionOS plus récente</string>
     <string name="stream_client_mobile_web">Web mobile</string>
@@ -5004,7 +5004,7 @@
     <string name="stream_client_tv_simply">TV Simply</string>
     <string name="stream_client_tv_simply_desc">Un client TV pour console de jeux</string>
     <string name="stream_client_android_vr">Android VR</string>
-    <string name="stream_client_android_vr_desc">S\'arrête souvent au bout d\'une minute, puis Flow change de client</string>
+    <string name="stream_client_android_vr_desc">S\'arrête souvent au bout d\'une minute, puis MyTube change de client</string>
     <string name="settings_show_password">Afficher le mot de passe</string>
     <string name="settings_hide_password">Masquer le mot de passe</string>
     <string name="settings_proxy_unsaved">Vous avez des modifications non enregistrées</string>
@@ -5043,7 +5043,7 @@
     <string name="settings_changelog_all_releases">Toutes les versions sur GitHub</string>
     <string name="settings_changelog_expand">Afficher les modifications</string>
     <string name="settings_changelog_collapse">Masquer les modifications</string>
-    <string name="settings_creator_role">Créateur et développeur de Flow</string>
+    <string name="settings_creator_role">Créateur et développeur de MyTube</string>
     <string name="device_info_section_device">Appareil</string>
     <string name="device_info_section_system">Système</string>
     <string name="device_info_section_display">Affichage</string>
@@ -5095,7 +5095,7 @@
     <string name="settings_custom_theme_start_from">Partir de</string>
     <string name="settings_custom_theme_count">%1$d thème(s) sur %2$d</string>
     <string name="settings_custom_theme_empty">Aucun thème personnalisé pour le moment</string>
-    <string name="settings_custom_theme_empty_body">Partez de n\'importe quelle palette ou importez un thème créé dans Flow Desktop.</string>
+    <string name="settings_custom_theme_empty_body">Partez de n\'importe quelle palette ou importez un thème créé dans MyTube Desktop.</string>
     <string name="settings_custom_theme_import_failed">Aucun thème valide dans ce fichier</string>
     <string name="settings_custom_theme_limit">Vous pouvez conserver jusqu\'à %1$d thèmes</string>
     <string name="settings_custom_theme_exported">Thème exporté</string>
@@ -5129,9 +5129,9 @@
     <string name="settings_custom_theme_export_failed">Impossible d\'enregistrer le thème</string>
     <!-- Your taste -->
     <string name="taste_title">Vos goûts</string>
-    <string name="taste_summary">Comment Flow vous perçoit et ce qui façonne votre flux</string>
+    <string name="taste_summary">Comment MyTube vous perçoit et ce qui façonne votre flux</string>
     <string name="taste_keywords">persona, profil, algorithme, recommandations, centres d\'intérêt, cerveau, moteur, centre de contrôle</string>
-    <string name="taste_card_hint">Voir comment Flow vous perçoit</string>
+    <string name="taste_card_hint">Voir comment MyTube vous perçoit</string>
     <string name="taste_card_loading">Lecture de votre profil</string>
     <string name="taste_shape_header">Profil des goûts</string>
     <string name="taste_shape_description">Votre profil comparé à ce que vous regardez à ce moment de la journée</string>
@@ -5176,17 +5176,17 @@
     <string name="taste_export_music">Exporter le profil musical</string>
     <string name="taste_import_music">Importer un profil musical</string>
     <string name="taste_reset_music">Réinitialiser le profil musical</string>
-    <string name="taste_reset_video_body">Flow oublie ce qu\'il a appris de vos vidéos et de vos recherches. L\'historique, les mentions J\'aime, les playlists et les éléments masqués sont conservés, et l\'accueil continue de les utiliser.</string>
+    <string name="taste_reset_video_body">MyTube oublie ce qu\'il a appris de vos vidéos et de vos recherches. L\'historique, les mentions J\'aime, les playlists et les éléments masqués sont conservés, et l\'accueil continue de les utiliser.</string>
     <string name="taste_reset_music_title">Réinitialiser le profil musical ?</string>
-    <string name="taste_reset_music_body">Cela efface ce que Flow a appris de votre musique et relance l\'apprentissage depuis zéro. Votre rétrospective est conservée.</string>
+    <string name="taste_reset_music_body">Cela efface ce que MyTube a appris de votre musique et relance l\'apprentissage depuis zéro. Votre rétrospective est conservée.</string>
     <string name="taste_trait_now">Actuellement %1$s</string>
     <string name="taste_reset_done">Profil réinitialisé</string>
     <string name="diagnostics_engine_header">Détails du moteur</string>
     <string name="diagnostics_engine_queries_none">Aucune pour le moment</string>
     <string name="taste_starter_searches">Recherches initiales</string>
-    <string name="taste_starter_searches_detail">%1$s. Utilisées tant que Flow n\'a pas appris de vos visionnages.</string>
+    <string name="taste_starter_searches_detail">%1$s. Utilisées tant que MyTube n\'a pas appris de vos visionnages.</string>
     <!-- Flow Recap -->
-    <string name="recap_title">Rétrospective Flow</string>
+    <string name="recap_title">Rétrospective MyTube</string>
     <string name="recap_summary">Ce que vous avez regardé et écouté, mois par mois</string>
     <string name="recap_keywords">wrapped, stats, statistiques, rétrospective, bilan de l\'année, temps de visionnage, temps d\'écoute, plus regardés, meilleurs artistes</string>
     <string name="recap_period_month">Mois</string>
@@ -5195,7 +5195,7 @@
     <string name="recap_source_all">Tout</string>
     <string name="recap_source_video">Vidéos</string>
     <string name="recap_source_music">Musique</string>
-    <string name="recap_total_time">Temps passé dans Flow</string>
+    <string name="recap_total_time">Temps passé dans MyTube</string>
     <string name="recap_delta_up">%1$s de plus que la période précédente</string>
     <string name="recap_delta_down">%1$s de moins que la période précédente</string>
     <string name="recap_delta_same">À peu près autant que la période précédente</string>
@@ -5280,7 +5280,7 @@
         <item quantity="other">%d vidéos</item>
     </plurals>
     <string name="recap_empty_title">Votre rétrospective démarre maintenant</string>
-    <string name="recap_empty_body">Flow conserve ces statistiques sur cet appareil uniquement. Regardez et écoutez un moment pour qu\'elles se remplissent.</string>
+    <string name="recap_empty_body">MyTube conserve ces statistiques sur cet appareil uniquement. Regardez et écoutez un moment pour qu\'elles se remplissent.</string>
     <string name="recap_period_empty">Rien d\'enregistré pour cette période</string>
     <string name="recap_insights_title">Ce qui s\'est démarqué</string>
     <string name="recap_insight_night_owl">Oiseau de nuit</string>
@@ -5302,7 +5302,7 @@
     <string name="recap_ready_body">Découvrez ce que vous avez regardé et écouté, et partagez-la si vous le souhaitez</string>
     <string name="recap_ready_open">Ouvrir</string>
     <string name="recap_ready_dismiss">Plus tard</string>
-    <string name="recap_story_intro">Votre %1$s dans Flow</string>
+    <string name="recap_story_intro">Votre %1$s dans MyTube</string>
     <plurals name="recap_story_intro_body">
         <item quantity="one">Réparti sur %d jour</item>
         <item quantity="many">Réparti sur %d jours</item>
@@ -5326,12 +5326,12 @@
     <string name="recap_story_summary">Votre %1$s, sur une seule carte</string>
     <string name="recap_story_share">Partager</string>
     <string name="recap_story_share_title">Partager votre rétrospective</string>
-    <string name="recap_story_share_text">Mon %1$s dans Flow : %2$s</string>
+    <string name="recap_story_share_text">Mon %1$s dans MyTube : %2$s</string>
     <string name="recap_story_close">Fermer</string>
     <string name="recap_story_next">Suivant</string>
     <string name="recap_story_previous">Précédent</string>
     <string name="recap_story_page">Page %1$d sur %2$d</string>
-    <string name="recap_story_made_with">Créé avec Flow</string>
+    <string name="recap_story_made_with">Créé avec MyTube</string>
     <string name="recap_story_pause">Pause</string>
     <string name="recap_story_play">Lecture</string>
     <string name="recap_summary_top_channel">Chaîne principale</string>
@@ -5358,8 +5358,8 @@
         <item quantity="other">%d playlists importées</item>
     </plurals>
     <string name="playlist_share_failed">Impossible de partager la playlist</string>
-    <string name="playlist_import_not_a_playlist">Ce fichier n\'est pas une playlist Flow</string>
-    <string name="playlist_import_too_new">Cette playlist nécessite une version plus récente de Flow</string>
+    <string name="playlist_import_not_a_playlist">Ce fichier n\'est pas une playlist MyTube</string>
+    <string name="playlist_import_too_new">Cette playlist nécessite une version plus récente de MyTube</string>
     <string name="playlist_import_empty">Cette playlist ne contient aucune vidéo à importer</string>
     <string name="playlist_import_unreadable">Impossible de lire ce fichier</string>
     <plurals name="playlist_imported">
@@ -5600,7 +5600,7 @@
     <string name="scrobbling_import">Importer vos artistes principaux</string>
     <string name="scrobbling_import_summary">Ajoute vos artistes les plus écoutés à vos favoris</string>
     <string name="scrobbling_import_offer_title">Orienter votre musique avec %1$s ?</string>
-    <string name="scrobbling_import_offer_body">Flow ajoute vos 20 artistes les plus écoutés de l\'année écoulée à vos artistes favoris. Vous pourrez en retirer n\'importe lequel plus tard.</string>
+    <string name="scrobbling_import_offer_body">MyTube ajoute vos 20 artistes les plus écoutés de l\'année écoulée à vos artistes favoris. Vous pourrez en retirer n\'importe lequel plus tard.</string>
     <string name="scrobbling_import_action">Importer</string>
     <string name="scrobbling_import_later">Plus tard</string>
     <plurals name="scrobbling_import_done">
@@ -5636,11 +5636,11 @@
     <string name="settings_security_summary">Verrouillage de l\'application</string>
     <string name="settings_keywords_security">verrouillage d\'application, confidentialité, mot de passe, code pin, schéma, empreinte, visage, biométrie, applications récentes</string>
     <string name="app_lock_title">Verrouillage de l\'application</string>
-    <string name="app_lock_summary">Demander le déverrouillage du téléphone pour ouvrir Flow</string>
+    <string name="app_lock_summary">Demander le déverrouillage du téléphone pour ouvrir MyTube</string>
     <string name="app_lock_needs_screen_lock">Définissez d\'abord un verrouillage d\'écran sur votre téléphone</string>
-    <string name="app_lock_footer">La musique, les contrôles multimédias et l\'incrustation vidéo continuent de fonctionner lorsque Flow est verrouillé.</string>
+    <string name="app_lock_footer">La musique, les contrôles multimédias et l\'incrustation vidéo continuent de fonctionner lorsque MyTube est verrouillé.</string>
     <string name="app_lock_after_title">Verrouiller après</string>
-    <string name="app_lock_after_description">Durée pendant laquelle Flow peut quitter l\'écran avant de redemander le déverrouillage</string>
+    <string name="app_lock_after_description">Durée pendant laquelle MyTube peut quitter l\'écran avant de redemander le déverrouillage</string>
     <string name="app_lock_after_immediately">Immédiatement</string>
     <plurals name="app_lock_after_minutes">
         <item quantity="one">Après %1$d minute</item>
@@ -5650,8 +5650,8 @@
     <string name="app_lock_hide_in_recents_title">Masquer dans les applications récentes</string>
     <string name="app_lock_hide_in_recents_summary">Affiche un aperçu vide dans les applications récentes</string>
     <string name="app_lock_hide_in_recents_summary_secure">Affiche un aperçu vide dans les applications récentes et bloque les captures d\'écran</string>
-    <string name="app_lock_prompt_title">Déverrouiller Flow</string>
-    <string name="app_lock_screen_title">Flow est verrouillé</string>
+    <string name="app_lock_prompt_title">Déverrouiller MyTube</string>
+    <string name="app_lock_screen_title">MyTube est verrouillé</string>
     <string name="app_lock_screen_body">Utilisez votre empreinte digitale, votre visage ou le verrouillage de l\'écran pour l\'ouvrir</string>
     <string name="app_lock_unlock">Déverrouiller</string>
     <string name="ai_list_title">Contenu généré par IA</string>
@@ -5683,18 +5683,18 @@
     <string name="ai_lists_status_count">%1$s chaînes et %2$s artistes, mise à jour %3$s</string>
     <string name="ai_lists_status_count_now">%1$s chaînes et %2$s artistes, mise à jour à l\'instant</string>
     <string name="ai_music_attribution_soul_title">Liste musicale par Soul Over AI</string>
-    <string name="ai_music_attribution_soul_summary">CC BY 4.0, modifiée par Flow</string>
+    <string name="ai_music_attribution_soul_summary">CC BY 4.0, modifiée par MyTube</string>
     <string name="ai_music_attribution_blocker_title">Liste musicale par Spotify AI Blocker</string>
     <string name="ai_music_attribution_blocker_summary">MIT, © CennoxX</string>
     <string name="ai_list_source_title">Source de la liste</string>
-    <string name="ai_list_source_default">Flow</string>
-    <string name="ai_list_source_dialog_body">Utilisez un autre serveur publiant la liste, tel qu\'un serveur que vous hébergez. Laissez l\'URL vide pour utiliser celle de Flow.</string>
+    <string name="ai_list_source_default">MyTube</string>
+    <string name="ai_list_source_dialog_body">Utilisez un autre serveur publiant la liste, tel qu\'un serveur que vous hébergez. Laissez l\'URL vide pour utiliser celle de MyTube.</string>
     <string name="ai_list_source_url_hint">URL du serveur</string>
     <string name="ai_list_source_url_placeholder" translatable="false">https://</string>
     <string name="ai_list_source_key_hint">Clé publique (facultatif)</string>
     <string name="ai_list_source_key_help">Uniquement nécessaire lorsque le serveur signe la liste avec sa propre clé</string>
     <string name="ai_list_source_invalid">Saisissez une URL https et, si renseignée, une clé publique Ed25519 valide</string>
-    <string name="ai_list_source_reset">Utiliser celle de Flow</string>
+    <string name="ai_list_source_reset">Utiliser celle de MyTube</string>
     <string name="ai_hidden_title">Masqués pour vous</string>
     <string name="ai_hidden_summary">Nombre de chaînes et d\'artistes IA masqués</string>
     <string name="ai_hidden_none">Rien de masqué pour le moment</string>
@@ -5864,7 +5864,7 @@
     <string name="discord_activity_playing">Jouer</string>
     <string name="discord_activity_competing">En compétition</string>
     <string name="discord_status_text">Texte d\'état</string>
-    <string name="discord_status_text_footer">Laissez une ligne vide pour conserver le texte par défaut de Flow. Les champs {title}, {artist}, {album} et {url} sont remplis en fonction du titre en cours de lecture.</string>
+    <string name="discord_status_text_footer">Laissez une ligne vide pour conserver le texte par défaut de MyTube. Les champs {title}, {artist}, {album} et {url} sont remplis en fonction du titre en cours de lecture.</string>
     <string name="discord_template_name">Nom de l\'activité</string>
     <string name="discord_template_details">Première ligne</string>
     <string name="discord_template_state">Deuxième ligne</string>
@@ -5885,7 +5885,7 @@
     <string name="settings_keywords_discord_customize">présence marquée, statut, boutons, écouter, regarder, jouer</string>
     <string name="notification_new_video_upcoming_stream">Prochain live : %1$s</string>
     <string name="player_frame_save">Enregistrer l\'image</string>
-    <string name="player_frame_saved">Image enregistrée dans Images/Flow</string>
+    <string name="player_frame_saved">Image enregistrée dans Images/MyTube</string>
     <string name="player_frame_save_failed">Impossible d\'enregistrer l\'image</string>
     <string name="player_frame_not_ready">Pas encore d\'image à capturer</string>
     <string name="player_settings_audio_bar_tap_title">Appuyer sur la barre audio</string>
@@ -5945,11 +5945,11 @@
     <string name="subtitle_border_width_template">Bordure : %1$s dp</string>
     <string name="subtitle_border_color">Couleur de la bordure</string>
     <string name="recognition_from_file">Extrait d\'un dossier</string>
-    <string name="recognition_file_unreadable">Ce fichier ne contient pas de flux audio que Flow puisse lire.</string>
+    <string name="recognition_file_unreadable">Ce fichier ne contient pas de flux audio que MyTube puisse lire.</string>
     <string name="recognition_file_no_match">Aucune correspondance trouvée dans ce fichier.</string>
     <string name="update_action_finish">Terminer l\'installation</string>
-    <string name="update_failed_signature">Cette mise à jour est signée avec une clé différente de celle de votre copie de Flow ; Android ne peut donc pas l\'installer par-dessus. Sauvegardez vos données, désinstallez cette copie, puis installez la mise à jour à partir de la page de publication.</string>
-    <string name="update_failed_conflict">Android a refusé la mise à jour car elle est incompatible avec votre version de Flow, généralement parce qu\'elles sont signées avec des clés différentes.</string>
+    <string name="update_failed_signature">Cette mise à jour est signée avec une clé différente de celle de votre copie de MyTube ; Android ne peut donc pas l\'installer par-dessus. Sauvegardez vos données, désinstallez cette copie, puis installez la mise à jour à partir de la page de publication.</string>
+    <string name="update_failed_conflict">Android a refusé la mise à jour car elle est incompatible avec votre version de MyTube, généralement parce qu\'elles sont signées avec des clés différentes.</string>
     <string name="update_failed_incompatible">Cette mise à jour n\'est pas compatible avec votre appareil.</string>
     <string name="update_failed_blocked">L\'installation a été bloquée sur cet appareil, par exemple en raison d\'une politique d\'appareil ou d\'une analyse de sécurité.</string>
     <string name="update_confirm_notice">Android attend que vous validiez la mise à jour.</string>
