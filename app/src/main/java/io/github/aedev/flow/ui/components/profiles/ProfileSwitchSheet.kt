@@ -7,20 +7,35 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import io.github.aedev.flow.data.auth.GoogleAuthManager
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,9 +88,8 @@ fun SwitchRefusals(viewModel: ProfileSwitchViewModel) {
 }
 
 /**
- * The running profile's avatar as a top bar action, opening the way to switch, add or manage profiles, and to
- * Settings [withSettings]. It shows with a single profile too, so the feature can be found. The caller shows
- * [SwitchRefusals] once for [viewModel], since several bars can share it.
+ * Top-bar Google Account avatar action showing the synced Google Account profile photo and
+ * opening the Google Account sheet (details, sync refresh, settings, sign out).
  */
 @Composable
 fun ProfileTopBarAction(
@@ -84,30 +98,143 @@ fun ProfileTopBarAction(
     onOpenSettingsPage: (SettingsTarget) -> Unit,
     viewModel: ProfileSwitchViewModel,
 ) {
-    val context = LocalContext.current
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val running = state?.profiles?.firstOrNull { it.id == viewModel.runningId } ?: return
+    val session by GoogleAuthManager.session.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var open by rememberSaveable { mutableStateOf(false) }
-    val description =
-        stringResource(
-            if (withSettings) R.string.profiles_action_settings_description else R.string.profiles_action_description,
-            running.displayName(context),
-        )
+    val displayName = session.accountName.ifBlank { "Google Account" }
 
-    IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
-        ProfileAvatar(running, size = TopBarAvatarSize)
+    IconButton(
+        onClick = { open = true },
+        modifier = Modifier.semantics { contentDescription = displayName },
+    ) {
+        if (session.avatarUrl.isNotBlank()) {
+            AsyncImage(
+                model = session.avatarUrl,
+                contentDescription = displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(TopBarAvatarSize).clip(CircleShape),
+            )
+        } else {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(TopBarAvatarSize),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "G",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
     }
 
     if (open) {
-        ProfileSwitchSheet(
-            profiles = state?.profiles.orEmpty(),
-            runningId = viewModel.runningId,
-            onSwitch = viewModel::switchTo,
-            onAdd = { onOpenSettingsPage(SettingsTarget(SettingsDestination.PROFILE_EDIT)) },
-            onManage = { onOpenSettingsPage(SettingsTarget(SettingsDestination.PROFILES)) },
-            onDismiss = { open = false },
-            onOpenSettings = onOpenSettings.takeIf { withSettings },
-        )
+        QuickActionsSheet(onDismiss = { open = false }) { sheet ->
+            FlowSectionHeader(text = "Google Account")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                if (session.avatarUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = session.avatarUrl,
+                        contentDescription = displayName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(52.dp).clip(CircleShape),
+                    )
+                } else {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(52.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "G",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val subtitle = session.accountHandle.ifBlank { session.accountEmail }
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = "Synced with YouTube & YouTube Music",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(GroupSpacing))
+            QuickActionsGroup(
+                title = null,
+                rows =
+                    buildList {
+                        add(
+                            QuickActionRow("google.refresh") { shape ->
+                                FlowNavRow(
+                                    title = "Refresh Google Account",
+                                    onClick = {
+                                        sheet.close()
+                                        scope.launch { GoogleAuthManager.refreshProfile() }
+                                    },
+                                    showChevron = false,
+                                    leadingIcon = Icons.Outlined.Sync,
+                                    shape = shape,
+                                )
+                            },
+                        )
+                        if (withSettings) {
+                            add(
+                                QuickActionRow("google.settings") { shape ->
+                                    FlowNavRow(
+                                        title = stringResource(R.string.settings),
+                                        onClick = {
+                                            sheet.close()
+                                            onOpenSettings()
+                                        },
+                                        leadingIcon = Icons.Outlined.Settings,
+                                        shape = shape,
+                                    )
+                                },
+                            )
+                        }
+                        add(
+                            QuickActionRow("google.signout") { shape ->
+                                FlowNavRow(
+                                    title = "Sign out",
+                                    onClick = {
+                                        sheet.close()
+                                        scope.launch { GoogleAuthManager.signOut() }
+                                    },
+                                    showChevron = false,
+                                    leadingIcon = Icons.AutoMirrored.Outlined.Logout,
+                                    shape = shape,
+                                )
+                            },
+                        )
+                    },
+            )
+            Spacer(Modifier.height(FooterPadding))
+        }
     }
 }
 
@@ -121,77 +248,8 @@ internal fun ProfileSwitchSheet(
     onDismiss: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val atLimit = profiles.size >= ProfileRegistry.MAX_PROFILES
-    QuickActionsSheet(onDismiss = onDismiss) { sheet ->
-        FlowSectionHeader(text = stringResource(R.string.profiles_title))
-        ProfileDropdown(
-            profiles = profiles,
-            runningId = runningId,
-            onSwitch = { id ->
-                sheet.close()
-                onSwitch(id)
-            },
-        )
-        Spacer(Modifier.height(GroupSpacing))
-        QuickActionsGroup(
-            title = null,
-            rows =
-                listOf(
-                    QuickActionRow("profiles.add") { shape ->
-                        FlowNavRow(
-                            title = stringResource(R.string.profiles_add),
-                            supportingText = stringResource(R.string.profiles_limit, ProfileRegistry.MAX_PROFILES).takeIf { atLimit },
-                            onClick = {
-                                sheet.close()
-                                onAdd()
-                            },
-                            enabled = !atLimit,
-                            showChevron = false,
-                            leadingIcon = Icons.Outlined.PersonAdd,
-                            shape = shape,
-                        )
-                    },
-                    QuickActionRow("profiles.manage") { shape ->
-                        FlowNavRow(
-                            title = stringResource(R.string.profiles_manage),
-                            onClick = {
-                                sheet.close()
-                                onManage()
-                            },
-                            leadingIcon = Icons.Outlined.ManageAccounts,
-                            shape = shape,
-                        )
-                    },
-                ),
-        )
-        if (onOpenSettings != null) {
-            Spacer(Modifier.height(GroupSpacing))
-            QuickActionsGroup(
-                title = null,
-                rows =
-                    listOf(
-                        QuickActionRow("profiles.settings") { shape ->
-                            FlowNavRow(
-                                title = stringResource(R.string.settings),
-                                onClick = {
-                                    sheet.close()
-                                    onOpenSettings()
-                                },
-                                leadingIcon = Icons.Outlined.Settings,
-                                shape = shape,
-                            )
-                        },
-                    ),
-            )
-        }
-        Text(
-            text = stringResource(R.string.profiles_sheet_footer),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(FooterPadding),
-        )
-    }
+    // Kept for binary compatibility; ProfileTopBarAction now renders the Google Account sheet directly.
+    onDismiss()
 }
 
 /**

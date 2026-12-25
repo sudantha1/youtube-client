@@ -89,9 +89,12 @@ class InnerTube {
     private var cookieMap = emptyMap<String, String>()
 
     private fun effectiveOnBehalfOfUser(): String? =
-        delegatedSessionId?.takeIf { it.isNotBlank() } ?: dataSyncId?.takeIf { it.isNotBlank() }
+        delegatedSessionId?.trim()?.takeIf { it.isNotBlank() && !it.contains("||") }
 
-    private fun HeadersBuilder.appendGoogleAuthHeaders(origin: String) {
+    private fun HeadersBuilder.appendGoogleAuthHeaders(
+        origin: String,
+        includePageId: Boolean = true,
+    ) {
         val rawCookie = cookie?.takeIf { it.isNotBlank() } ?: return
         val sapisid = cookieMap["SAPISID"] ?: cookieMap["__Secure-3PAPISID"] ?: cookieMap["__Secure-1PAPISID"] ?: return
         append("cookie", rawCookie)
@@ -107,7 +110,9 @@ class InnerTube {
         append("Authorization", parts.joinToString(" "))
         append("X-Goog-AuthUser", authUser.ifBlank { "0" })
         append("X-Youtube-Bootstrap-Logged-In", "true")
-        delegatedSessionId?.takeIf { it.isNotBlank() }?.let { append("X-Goog-PageId", it) }
+        if (includePageId) {
+            effectiveOnBehalfOfUser()?.let { append("X-Goog-PageId", it) }
+        }
     }
 
     var proxy: Proxy? = null
@@ -649,22 +654,51 @@ class InnerTube {
         setLogin: Boolean = false,
         formData: BrowseBody.FormData? = null,
     ) = withRetry {
-        httpClient.post("browse") {
-            ytClient(client, setLogin = setLogin || useLoginForBrowse)
-            setBody(
-                BrowseBody(
-                    context =
-                        client.toContext(
-                            locale,
-                            visitorData,
-                            if (setLogin || useLoginForBrowse) dataSyncId else null,
-                        ),
-                    browseId = browseId,
-                    params = params,
-                    continuation = continuation,
-                    formData = formData,
-                ),
-            )
+        val sendAuth = setLogin || useLoginForBrowse
+        try {
+            httpClient.post("browse") {
+                ytClient(client, setLogin = sendAuth)
+                setBody(
+                    BrowseBody(
+                        context =
+                            client.toContext(
+                                locale,
+                                visitorData,
+                                if (sendAuth) effectiveOnBehalfOfUser() else null,
+                            ),
+                        browseId = browseId,
+                        params = params,
+                        continuation = continuation,
+                        formData = formData,
+                    ),
+                )
+            }
+        } catch (e: Exception) {
+            if (!sendAuth || cookie.isNullOrBlank()) throw e
+            Log.w(TAG, "Authenticated browse($browseId) failed (${e.message}), retrying without pageId/visitorData")
+            httpClient.post("browse") {
+                contentType(ContentType.Application.Json)
+                headers {
+                    append("X-Goog-Api-Format-Version", "1")
+                    append("X-YouTube-Client-Name", client.clientId)
+                    append("X-YouTube-Client-Version", client.clientVersion)
+                    append("Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+                    append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+                    append("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
+                    appendGoogleAuthHeaders(YouTubeClient.ORIGIN_YOUTUBE_MUSIC, includePageId = false)
+                }
+                userAgent(client.userAgent)
+                parameter("prettyPrint", false)
+                setBody(
+                    BrowseBody(
+                        context = client.toContext(locale, null, null),
+                        browseId = browseId,
+                        params = params,
+                        continuation = continuation,
+                        formData = formData,
+                    ),
+                )
+            }
         }
     }
 

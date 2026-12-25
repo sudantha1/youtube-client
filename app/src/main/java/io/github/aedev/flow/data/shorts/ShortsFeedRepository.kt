@@ -61,32 +61,68 @@ class ShortsFeedRepository
         private val lock = Mutex()
         private var pager: ShortsFeedPager? = null
         private var openedAtMillis = 0L
-        private val seenShortIds = HashSet<String>()
+        private val seenPrefs by lazy {
+            context.getSharedPreferences("flow_seen_shorts_feed", Context.MODE_PRIVATE)
+        }
+        private val seenShortIds: LinkedHashSet<String> by lazy {
+            val raw = seenPrefs.getString("ids", "").orEmpty()
+            if (raw.isBlank()) LinkedHashSet() else raw.split(',').filter { it.isNotBlank() }.toCollection(LinkedHashSet())
+        }
         @Volatile
         private var nextSequenceToken: String? = null
         private val scope = CoroutineScope(SupervisorJob() + PerformanceDispatcher.diskIO)
 
+        private fun persistSeenShortIds() {
+            val list = if (seenShortIds.size > 200) seenShortIds.drop(seenShortIds.size - 200) else seenShortIds.toList()
+            seenShortIds.clear()
+            seenShortIds.addAll(list)
+            seenPrefs.edit().putString("ids", list.joinToString(",")).apply()
+        }
+
         val isExhausted: Boolean
             get() = false
 
-        /** Fetches Shorts directly from the signed-in Google Account. */
+        /** Fetches fresh unseen Shorts directly from the signed-in Google Account. */
         suspend fun openFeed(seedVideoId: String?): List<ShortVideo> =
             withContext(PerformanceDispatcher.networkIO) {
                 lock.withLock {
                     if (seedVideoId != null) {
-                        seenShortIds.clear()
                         nextSequenceToken = null
                     }
-                    val (shorts, nextToken) = runCatching {
+                    val (initial, token1) = runCatching {
                         io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getFreshShortsFeed(seenShortIds)
                     }.getOrDefault(emptyList<ShortVideo>() to null)
-                    nextSequenceToken = nextToken
-                    openedAtMillis = System.currentTimeMillis()
-                    if (shorts.isNotEmpty()) {
-                        shorts.forEach { seenShortIds.add(it.id) }
-                        return@withLock shorts
+
+                    var currentToken = token1
+                    val collected = LinkedHashMap<String, ShortVideo>()
+                    initial.filter { it.id !in seenShortIds }.forEach { collected.putIfAbsent(it.id, it) }
+
+                    // If most shorts from the home shelf were already seen, advance the sequence to get fresh ones
+                    var hops = 0
+                    while (collected.size < 8 && !currentToken.isNullOrBlank() && hops < 2) {
+                        val (more, nextTok) = runCatching {
+                            io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getShortsSequence(currentToken!!)
+                        }.getOrDefault(emptyList<ShortVideo>() to null)
+                        more.filter { it.id !in seenShortIds }.forEach { collected.putIfAbsent(it.id, it) }
+                        currentToken = nextTok
+                        hops++
                     }
-                    emptyList()
+
+                    nextSequenceToken = currentToken
+                    openedAtMillis = System.currentTimeMillis()
+
+                    val result =
+                        if (collected.isNotEmpty()) {
+                            collected.values.toList().shuffled()
+                        } else {
+                            // All known items seen — reset seen history and return shuffled fresh pool
+                            seenShortIds.clear()
+                            seenPrefs.edit().remove("ids").apply()
+                            initial.shuffled()
+                        }
+                    result.take(10).forEach { seenShortIds.add(it.id) }
+                    persistSeenShortIds()
+                    result
                 }
             }
 
@@ -99,14 +135,19 @@ class ShortsFeedRepository
                             io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getShortsSequence(token)
                         }.getOrDefault(emptyList<ShortVideo>() to null)
                         nextSequenceToken = nextToken
-                        val fresh = more.filter { seenShortIds.add(it.id) }
-                        if (fresh.isNotEmpty()) return@withLock fresh
+                        val fresh = more.filter { seenShortIds.add(it.id) }.shuffled()
+                        if (fresh.isNotEmpty()) {
+                            persistSeenShortIds()
+                            return@withLock fresh
+                        }
                     }
                     val (shorts, nextToken) = runCatching {
                         io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getFreshShortsFeed(seenShortIds)
                     }.getOrDefault(emptyList<ShortVideo>() to null)
                     nextSequenceToken = nextToken
-                    shorts.filter { seenShortIds.add(it.id) }
+                    val fresh = shorts.filter { seenShortIds.add(it.id) }.shuffled()
+                    persistSeenShortIds()
+                    fresh
                 }
             }
 
@@ -122,13 +163,16 @@ class ShortsFeedRepository
 
         suspend fun recordShown(videoId: String) {
             if (videoId.isBlank()) return
-            lock.withLock { seenShortIds.add(videoId) }
+            lock.withLock {
+                if (seenShortIds.add(videoId)) {
+                    persistSeenShortIds()
+                }
+            }
         }
 
         fun clearCaches() {
             pager = null
             openedAtMillis = 0L
-            seenShortIds.clear()
             nextSequenceToken = null
         }
 

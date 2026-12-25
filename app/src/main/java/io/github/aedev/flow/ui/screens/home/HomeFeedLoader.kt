@@ -124,6 +124,23 @@ internal class HomeFeedLoader(
         }
     }
 
+    private val seenHomePrefs by lazy {
+        appContext.getSharedPreferences("flow_seen_home_feed", Context.MODE_PRIVATE)
+    }
+
+    private fun loadSeenHomeIds(): LinkedHashSet<String> {
+        val raw = seenHomePrefs.getString("ids", "").orEmpty()
+        return if (raw.isBlank()) LinkedHashSet() else raw.split(',').filter { it.isNotBlank() }.toCollection(LinkedHashSet())
+    }
+
+    private fun recordSeenHomeIds(newIds: List<String>) {
+        if (newIds.isEmpty()) return
+        val merged = loadSeenHomeIds()
+        merged.addAll(newIds)
+        val trimmed = if (merged.size > 160) merged.drop(merged.size - 160) else merged.toList()
+        seenHomePrefs.edit().putString("ids", trimmed.joinToString(",")).apply()
+    }
+
     fun loadFlowFeed(forceRefresh: Boolean = false) {
         if (uiState.value.isLoading && !forceRefresh) return
 
@@ -132,14 +149,48 @@ internal class HomeFeedLoader(
         lateMerges.cancelStoreRefreshes()
         visibleMetadataJob?.cancel()
         session.feedGeneration++
-        uiState.update { it.copy(isLoading = true, error = null) }
+        uiState.update { it.copy(isLoading = it.videos.isEmpty(), error = null) }
 
         feedJob =
             scope.launch(PerformanceDispatcher.networkIO) {
                 try {
-                    val page = io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getHomeFeedPage()
-                    val videos = page.videos.distinctBy { it.id }
-                    val shorts = page.shorts.map { s ->
+                    val previouslyShown = uiState.value.videos.mapTo(HashSet()) { it.id }
+                    val seenHistory = loadSeenHomeIds()
+                    val avoidIds = previouslyShown + seenHistory
+
+                    val firstPage = io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getHomeFeedPage()
+                    val pool = LinkedHashMap<String, Video>()
+                    firstPage.videos.forEach { pool.putIfAbsent(it.id, it) }
+
+                    var lastCont = firstPage.continuationToken
+                    val unseenInFirst = pool.values.count { it.id !in avoidIds }
+
+                    // If YouTube returned mostly already-seen videos (common on rapid pull-to-refresh or app reopen),
+                    // advance into continuation pages so the user gets genuinely fresh recommendations!
+                    var hops = 0
+                    while (unseenInFirst < 10 && !lastCont.isNullOrBlank() && hops < 2) {
+                        val next = runCatching {
+                            io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.continueBrowse(lastCont!!)
+                        }.getOrNull() ?: break
+                        next.videos.forEach { pool.putIfAbsent(it.id, it) }
+                        lastCont = next.continuationToken
+                        hops++
+                        if (pool.values.count { it.id !in avoidIds } >= 14) break
+                    }
+
+                    val allVideos = pool.values.toList()
+                    val freshUnseen = allVideos.filter { it.id !in avoidIds }
+                    val seenFallback = allVideos.filter { it.id in avoidIds }
+                    val videos =
+                        if (freshUnseen.isNotEmpty()) {
+                            freshUnseen.shuffled() + seenFallback
+                        } else {
+                            // All fetched items were seen before — reset rolling memory and shuffle for variety
+                            seenHomePrefs.edit().remove("ids").apply()
+                            allVideos.shuffled()
+                        }
+
+                    val shorts = firstPage.shorts.map { s ->
                         Video(
                             id = s.id,
                             title = s.title,
@@ -152,21 +203,24 @@ internal class HomeFeedLoader(
                             channelThumbnailUrl = s.channelThumbnailUrl,
                             isShort = true,
                         )
-                    }
-                    session.googleContinuationToken = page.continuationToken
-                    session.googleChips = page.chips
-                    chipFeeds.publishGoogleChips(page.chips)
+                    }.shuffled()
+
+                    session.googleContinuationToken = lastCont
+                    session.googleChips = firstPage.chips
+                    chipFeeds.publishGoogleChips(firstPage.chips)
 
                     val now = System.currentTimeMillis()
                     if (videos.isNotEmpty() || shorts.isNotEmpty()) {
+                        recordSeenHomeIds(videos.take(16).map { it.id })
                         HomeFeedCache.update(videos, shorts)
                         uiState.update {
                             it.copy(
                                 videos = videos,
                                 shorts = shorts,
                                 isLoading = false,
+                                isRefreshing = false,
                                 isFlowFeed = true,
-                                hasMorePages = !page.continuationToken.isNullOrBlank(),
+                                hasMorePages = !lastCont.isNullOrBlank(),
                                 error = null,
                                 lastRefreshTime = now,
                             )
@@ -175,11 +229,12 @@ internal class HomeFeedLoader(
                         val hasExisting = uiState.value.videos.isNotEmpty()
                         if (hasExisting) {
                             onRefreshFailed()
-                            uiState.update { it.copy(isLoading = false) }
+                            uiState.update { it.copy(isLoading = false, isRefreshing = false) }
                         } else {
                             uiState.update {
                                 it.copy(
                                     isLoading = false,
+                                    isRefreshing = false,
                                     error = "Could not load your Google Account home feed. Pull to refresh.",
                                 )
                             }
@@ -192,11 +247,12 @@ internal class HomeFeedLoader(
                     Log.e(HOME_LOG_TAG, "Google Account home feed failed", e)
                     if (uiState.value.videos.isNotEmpty()) {
                         onRefreshFailed()
-                        uiState.update { it.copy(isLoading = false) }
+                        uiState.update { it.copy(isLoading = false, isRefreshing = false) }
                     } else {
                         uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 error = e.message ?: "Failed to load home feed",
                             )
                         }

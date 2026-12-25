@@ -25,9 +25,13 @@ data class GoogleAuthSession(
     val isLoggedIn: Boolean
         get() = hasSupportedYouTubeAuthCookie(cookies)
 
-    /** Effective `onBehalfOfUser` / `X-Goog-PageId` value for brand accounts / channels. */
+    /** Effective `onBehalfOfUser` / `X-Goog-PageId` value — only set for delegated brand accounts. */
     val effectivePageId: String
-        get() = delegatedSessionId.ifBlank { delegatedSessionIdFromDataSyncId(dataSyncId).orEmpty() }
+        get() {
+            val direct = delegatedSessionId.trim()
+            if (direct.isNotBlank() && !direct.contains("||")) return direct
+            return delegatedSessionIdFromDataSyncId(dataSyncId).orEmpty()
+        }
 
     /**
      * Builds the `SAPISIDHASH` (+ `SAPISID1PHASH` / `SAPISID3PHASH`) Authorization header

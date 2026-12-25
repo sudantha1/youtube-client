@@ -711,7 +711,7 @@ class MusicViewModel
             viewModelScope.launch(PerformanceDispatcher.networkIO) {
                 var skippedFreshCache = false
                 val homeResult =
-                    withTimeoutOrNull(10_000L) {
+                    withTimeoutOrNull(25_000L) {
                         // Reduced timeout
                         try {
                             if (force) {

@@ -320,73 +320,64 @@ class SubscriptionsViewModel
             }
 
             viewModelScope.launch(PerformanceDispatcher.networkIO) {
-                subscriptions
-                    .map { subs -> subs.map { it.channelId }.sorted() }
-                    .distinctUntilChanged()
-                    .withIndex()
-                    .collect { (index, channelIds) ->
-                        Log.i(TAG, "Channel IDs changed: ${channelIds.size} channels")
-                        if (index == 0 && !refreshesWhenOpened() && subscriptionFeedRepository.hasCachedFeed()) return@collect
-                        if (channelIds.isNotEmpty()) {
-                            runRefresh(force = false, showLoading = _uiState.value.recentVideos.isEmpty())
-                        }
+                if (io.github.aedev.flow.data.auth.GoogleAuthManager.isLoggedIn) {
+                    runRefresh(force = true, showLoading = _uiState.value.recentVideos.isEmpty())
+                }
+                io.github.aedev.flow.data.auth.GoogleAuthManager.sessionVersion.collect {
+                    if (io.github.aedev.flow.data.auth.GoogleAuthManager.isLoggedIn) {
+                        runRefresh(force = true, showLoading = _uiState.value.recentVideos.isEmpty())
                     }
+                }
             }
         }
 
         /**
-         * Fetches only the channels that are actually due, unless [force] (an explicit pull-to-refresh)
-         * asks for every channel. With a group selected, only that group's channels (#1099); on All,
-         * every channel except those only hidden or out-of-All groups hold (#1387).
+         * Fetches the real-time Subscriptions feed directly from the signed-in Google Account
+         * (`FEsubscriptions`) in a single request — no per-channel RSS scraping loop.
          */
         private suspend fun runRefresh(
             force: Boolean,
             showLoading: Boolean,
         ) {
-            val state = _uiState.value
-            val plan =
-                if (state.selectedChip() == null) {
-                    subscriptionFeedRepository.planAllRefresh(force)
-                } else {
-                    subscriptionFeedRepository.planRefresh(force, state.selectedGroupScope())
+            if (!io.github.aedev.flow.data.auth.GoogleAuthManager.isLoggedIn) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        refreshProcessedChannels = 0,
+                        refreshTotalChannels = 0,
+                    )
                 }
-            runRefresh(plan, showLoading)
-        }
-
-        private suspend fun runRefresh(
-            plan: SubscriptionRefreshPlan,
-            showLoading: Boolean,
-        ) {
-            if (plan.isEmpty) {
-                Log.i(TAG, "Nothing to refresh — every subscribed channel is still fresh")
-                _uiState.update { it.copy(isLoading = false) }
                 return
             }
-            Log.i(
-                TAG,
-                "Refreshing ${plan.channelIds.size} channel(s), full=${plan.isFullRefresh}, " +
-                    "group=${plan.scope?.size}, allTabs=${plan.readAllTabs}",
-            )
-
             if (showLoading) {
                 _uiState.update { it.copy(isLoading = true) }
             }
             refreshesRunning.incrementAndGet()
             try {
-                subscriptionFeedRepository.refresh(plan).collect { progress ->
-                    _uiState.update {
-                        it.copy(
-                            // The spinner covers the RSS stage only; the checks keep their own counter.
-                            isLoading = it.isLoading && progress.stage == SubscriptionRefreshStage.RSS && !progress.finished,
-                            failedChannelIds = progress.failedChannelIds,
-                            failedChannelReasons = progress.failedChannelReasons,
-                            refreshStage = progress.stage,
-                            refreshProcessedChannels = progress.processedChannels,
-                            refreshTotalChannels = progress.totalChannels,
-                        )
-                    }
-                    feed.show(progress.videos)
+                val page = io.github.aedev.flow.data.auth.GoogleAccountYouTubeClient.getSubscriptionsFeedPage()
+                val combined = ArrayList<io.github.aedev.flow.data.model.Video>(page.videos.size + page.shorts.size)
+                combined.addAll(page.videos)
+                page.shorts.forEach { s ->
+                    combined.add(
+                        io.github.aedev.flow.data.model.Video(
+                            id = s.id,
+                            title = s.title,
+                            channelName = s.channelName,
+                            channelId = s.channelId,
+                            thumbnailUrl = s.thumbnailUrl,
+                            duration = (s.durationMs / 1_000L).toInt(),
+                            viewCount = s.viewCount,
+                            uploadDate = s.uploadDate,
+                            channelThumbnailUrl = s.channelThumbnailUrl,
+                            isShort = true,
+                        ),
+                    )
                 }
+                if (combined.isNotEmpty()) {
+                    feed.show(combined.distinctBy { it.id })
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Real-time FEsubscriptions refresh failed: ${e.message}")
             } finally {
                 refreshesRunning.decrementAndGet()
                 _uiState.update {
@@ -397,6 +388,13 @@ class SubscriptionsViewModel
                     )
                 }
             }
+        }
+
+        private suspend fun runRefresh(
+            plan: SubscriptionRefreshPlan,
+            showLoading: Boolean,
+        ) {
+            runRefresh(force = true, showLoading = showLoading)
         }
 
         private fun refreshVisibleFeed() = feed.refresh()
