@@ -181,17 +181,6 @@ fun FlowApp(
         onStartDestinationKnown()
     }
 
-    LaunchedEffect(authSession.isLoggedIn) {
-        if (needsOnboarding != null && !authSession.isLoggedIn) {
-            val current = navController.currentDestination?.route
-            if (current != "onboarding" && current != "google_login") {
-                navController.navigate("onboarding") {
-                    popUpTo(0) { inclusive = true }
-                }
-            }
-        }
-    }
-
     FlowAppSideEffects(
         snackbarHostState = snackbarHostState,
         sleepTimerCloseAppOnExpiry = sleepTimerCloseAppOnExpiry,
@@ -212,6 +201,16 @@ fun FlowApp(
     OfflineMonitor(context, networkOnline, snackbarHostState, currentRoute, openDownloads)
 
     val currentEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(authSession.isLoggedIn, currentEntry?.destination?.route) {
+        val current = currentEntry?.destination?.route ?: return@LaunchedEffect
+        if (!authSession.isLoggedIn && current != "onboarding" && current != "google_login") {
+            runCatching {
+                navController.navigate("onboarding") {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
+    }
     val statusBarHero = remember { StatusBarHeroState() }
     val currentTab = currentEntry?.flowTab()
     val ownerTab = rememberOwnerFlowTab(navController, defaultTab, navigationTabs)
